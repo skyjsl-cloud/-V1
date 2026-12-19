@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>주식 게임</title>
+<meta name="claude:search" content="가상 주식 매매 게임입니다. 국내·해외·글로벌 대형주·국내 대형주 탭에서 시시각각 변하는 가격을 보고 매수와 매도 버튼을 눌러 거래하며, 버튼을 누르고 있으면 연속으로 사고팔립니다. 종목마다 보유 수량, 평균단가, 손익률이 보이고 뉴스 속보가 시세를 흔듭니다. 회색 사이드 메뉴와 흰 화면의 엔트리 주식 게임과 비슷한 모습입니다.">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root,:root[data-theme]{color-scheme:light;--bg:#fff;--ink:#111;--side:#5f6670;--sub:#444;--card:#f3f5f8}
+*{box-sizing:border-box;min-width:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;font-family:"Gothic A1","Noto Sans KR","Malgun Gothic",sans-serif;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#app{display:flex;height:100vh;height:100dvh;max-width:1500px;margin:0 auto;background:var(--bg)}
+#side{width:21%;min-width:96px;background:var(--side);display:flex;flex-direction:column;justify-content:space-evenly;padding:6px 0}
+#side button{background:none;border:0;color:#fff;font:900 clamp(14px,2.5vw,30px)/1.1 "Gothic A1",sans-serif;padding:6px 4px;cursor:pointer}
+#side button.on{background:#fff;color:#111}
+#main{flex:1;display:flex;flex-direction:column;padding:1.2vh 1.6vw;overflow:hidden}
+header{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t w" "s n";align-items:center;gap:4px 10px;padding-bottom:6px;border-bottom:1px solid #e3e3e3}
+#title{grid-area:t;text-align:left}#wallet{grid-area:w}#step{grid-area:s}#news{grid-area:n;text-align:right!important;margin:0!important}
+#step{display:flex;gap:4px;flex-wrap:wrap}
+#step button{border:2px solid #999;background:none;color:var(--ink);border-radius:8px;font:700 clamp(11px,1.3vw,15px) "Gothic A1",sans-serif;padding:4px 7px;cursor:pointer;min-height:32px}
+#step button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+h1{margin:0;font-weight:400;font-size:clamp(24px,4.6vw,58px);text-align:center;line-height:1.1}
+#wallet{text-align:right;font-weight:900;font-size:clamp(14px,2.1vw,26px);line-height:1.2}
+#rate{font-size:.62em;display:block}
+#news{text-align:center;color:var(--sub);font-size:clamp(12px,1.6vw,19px);min-height:1.5em;margin-top:2px}
+#view{flex:1;min-height:0;margin-top:.8vh;position:relative}
+.grid{height:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1vh 1vw}
+.card{background:var(--card);border:1px solid #e1e5ea;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;border-radius:14px;padding:2px}
+.nm{font-size:clamp(17px,3.2vw,40px);line-height:1.1;white-space:nowrap;font-weight:700}
+.q{font-weight:900;font-size:clamp(11px,1.5vw,19px)}
+.av{font-size:clamp(10px,1.25vw,15px);color:var(--sub);min-height:1.3em}
+.pr{font-size:clamp(13px,1.8vw,22px)}
+.ch{font-size:.75em;margin-left:4px}
+.up{color:#d4140b}.dn{color:#0b4fe0}
+svg.sp{width:62%;height:clamp(10px,2.2vh,22px);overflow:visible}
+.bt{display:flex;gap:1.6vw}
+.bt button{border:0;background:none;font:900 clamp(15px,2.3vw,28px) "Gothic A1",sans-serif;padding:4px 10px;border-radius:10px;touch-action:none;cursor:pointer;min-height:40px;min-width:52px}
+.buy{color:#e00}.sell{color:#0a3cff}
+.bt button.hold{background:#dde2e8;transform:scale(.93)}
+.panel{height:100%;overflow:auto;-webkit-user-select:text;user-select:text;padding:4px 2px 20px;font-size:clamp(13px,1.6vw,18px)}
+.panel table{width:100%;border-collapse:collapse}
+.panel th,.panel td{padding:7px 6px;border-bottom:1px solid #ddd;text-align:right;white-space:nowrap}
+.panel th:first-child,.panel td:first-child{text-align:left}
+.panel h2{margin:4px 0 10px;font-size:1.25em}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.row input,.row textarea{flex:1;font:16px "Gothic A1",sans-serif;padding:10px;border:2px solid #aaa;border-radius:10px;background:var(--bg);color:var(--ink);-webkit-user-select:text;user-select:text;min-width:160px}
+.row button,.big{font:800 16px "Gothic A1",sans-serif;padding:10px 16px;border-radius:10px;border:0;background:#222;color:#fff;cursor:pointer;min-height:44px}
+.big.red{background:#d12}
+.log div{padding:6px 0;border-bottom:1px dashed #ddd}
+.log time{color:var(--sub);margin-right:8px;font-size:.85em}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:5;padding:12px}
+#modal[hidden]{display:none}
+.mbox{background:#fff;border-radius:18px;width:min(760px,100%);padding:14px 16px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.mhead{display:flex;justify-content:space-between;align-items:center}
+#mname{font-size:clamp(22px,3.4vw,34px)}
+#mx{border:0;background:#eef0f3;border-radius:50%;width:44px;height:44px;font-size:20px;cursor:pointer}
+#mstat{margin:4px 0 8px;font-size:clamp(14px,1.7vw,18px);line-height:1.5}
+#mchart{width:100%;height:clamp(180px,38vh,320px);display:block;border-radius:10px}
+.card{cursor:pointer}
+.bank{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.bank div{background:var(--card);border:1px solid #e1e5ea;border-radius:12px;padding:12px}
+.bank b{display:block;font-size:1.4em}
+.panel h3{margin:14px 0 4px}
+#toast{z-index:9;position:fixed;left:50%;bottom:8%;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;font-weight:800;padding:10px 20px;border-radius:30px;font-size:clamp(14px,1.8vw,20px);opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#toast.show{opacity:1}
+.note{color:var(--sub);font-size:.85em}
+.cps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0}
+.cp{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px;border:2px dashed #b9c0c9;border-radius:14px;background:var(--card)}
+.cp.gold{border:2px solid #c99700;background:#fff6d6}
+.cc{font-size:1.3em;letter-spacing:.02em;-webkit-user-select:text;user-select:text}
+.ca{font-weight:900;color:#d4140b;font-size:1.15em}
+.cp button:disabled,.big:disabled{background:#b8bec6;cursor:default}
+@media (max-width:700px) and (orientation:portrait){
+ #app{flex-direction:column}
+ #side{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;gap:1px;background:#4b525b}
+ #side button{font-size:15px;padding:9px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#5f6670}
+ #side button.on{background:#fff}
+ .bt button{font-size:20px}.nm{font-size:26px}
+ header{grid-template-areas:"t w" "s s" "n n"}#news{text-align:left!important}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+</head>
+<body>
+<div id="app">
+ <nav id="side"></nav>
+ <main id="main">
+  <header>
+   <div id="step"></div>
+   <h1 id="title">국내 주식</h1>
+   <div id="wallet">돈: <span id="money">-</span><span id="debt" class="dn" style="display:block;font-size:.6em"></span><span id="rate">수익률: 0%</span></div>
+   <div id="news">뉴스: 장이 열렸습니다</div>
+  </header>
+  <div id="view"></div>
+ </main>
+</div>
+<div id="modal" hidden><div class="mbox">
+ <div class="mhead"><b id="mname"></b><button id="mx" aria-label="닫기">✕</button></div>
+ <div id="mstat"></div>
+ <svg id="mchart"></svg>
+ <div class="bt" style="justify-content:center"><button class="buy" id="mbuy">매수</button><button class="sell" id="msell">매도</button></div>
+</div></div>
+<div id="toast"></div>
+<script>
+{
+const START = 10000;
+const CATS = [
+ {id:'dom', title:'국내 주식', vol:.035, grow:.0015, list:[['삼성전자','#1a5cff',139],['삼양','#ff1a1a',1196],['카카오','#c99700',160],['네이버','#2ecc2e',143],['SK 하이닉스','#ff8c1a',143],['현대','#3a1aff',415]]},
+ {id:'ovs', title:'해외 주식', vol:.03, grow:.001, list:[['엔비디아','#1a5cff',30895],['애플','#ff1a1a',53043],['월마트','#c99700',14744],['마이크로','#2ecc2e',40376],['테슬라','#ff8c1a',133488],['아마존','#3a1aff',146778]]},
+ {id:'mega', title:'글로벌 대형주', vol:.025, grow:.0007, list:[['구글','#1a5cff',2287818],['코카콜라','#ff1a1a',16537532],['맥도날드','#c99700',13568266],['스타벅스','#2ecc2e',85323129],['넷플릭스','#ff8c1a',7e8],['디즈니','#3a1aff',4.5e9]]},
+ {id:'kospi', title:'국내 대형주', vol:.02, grow:.0005, list:[['LG전자','#c4004c',9.2e9],['기아','#ff1a1a',4.12e10],['셀트리온','#c99700',1.322e11],['포스코','#2ecc2e',5.628e11],['한화','#ff8c1a',1.5e12],['쿠팡','#3a1aff',4.8e12]]}
+];
+const TABS = [...CATS.map(c=>({id:c.id,label:c.title})),{id:'port',label:'내 자산'},{id:'news',label:'뉴스 속보'},{id:'bank',label:'은행 대출'},{id:'coupon',label:'쿠폰 이벤트'},{id:'save',label:'저장'}];
+const RATE = 0.01, LOAN_MIN = 1000000;
+const WORDS = ['주식왕','떡상','부자','존버','황금','대박','불장','로켓','다이아','월급','상한가','개미'];
+const SLOT = 300000;
+const slotNow = ()=>Math.floor(Date.now()/SLOT);
+function rng(seed){ return ()=>{ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }; }
+function slotCoupons(sl){
+ const r=rng(sl*7919+13), pick=()=>WORDS[Math.floor(r()*WORDS.length)]+(10+Math.floor(r()*90));
+ return [
+  {code:pick(), amt:(1+Math.floor(r()*5))*10000, label:'기본 쿠폰'},
+  {code:pick(), amt:(1+Math.floor(r()*5))*100000, label:'보너스 쿠폰'},
+  {code:'대박'+pick(), amt:(1+Math.floor(r()*9))*1000000, label:'💰 대박 이벤트'}
+ ];
+}
+let lastSlot = slotNow();
+const STEPS = [1,10,100,1000,'MAX'];
+const KEY = 'stockgame_v1';
+
+let debt = 0, mstock = null, money = START, step = 1, tab = 'dom', used = {}, news = [], active = [];
+const stocks = [];
+CATS.forEach(c=>c.list.forEach(([n,col,p],i)=>stocks.push({id:c.id+i,cat:c.id,name:n,color:col,base:p,start:p,price:p,prev:p,hist:[p],qty:0,avg:0})));
+const byId = Object.fromEntries(stocks.map(s=>[s.id,s]));
+const VOL = id=>CATS.find(c=>c.id===byId[id].cat).vol;
+function seedHist(s){
+ const v=VOL(s.id), h=[s.price]; let p=s.price;
+ for(let i=0;i<299;i++){ p=Math.max(1,p/(1+((Math.random()+Math.random()+Math.random()-1.5)/0.5)*v*.8)); h.unshift(Math.round(p)); }
+ s.hist=h;
+}
+stocks.forEach(seedHist);
+const $ = id=>document.getElementById(id);
+
+function won(n){
+ n=Math.round(n);
+ const a=Math.abs(n);
+ if(a>=1e12) return '약 '+(n/1e12).toFixed(a>=1e14?0:1).replace(/\.0$/,'')+'조';
+ if(a>=1e8) return '약 '+Math.round(n/1e8).toLocaleString()+'억';
+ return n.toLocaleString()+'원';
+}
+function short(n){
+ const a=Math.abs(n);
+ if(a>=1e12) return '약'+(n/1e12).toFixed(1).replace(/\.0$/,'')+'조';
+ if(a>=1e8) return '약'+(n/1e8).toFixed(1).replace(/\.0$/,'')+'억';
+ if(a>=1e4) return '약'+Math.floor(n/1e4).toLocaleString()+'만';
+ return Math.floor(n).toLocaleString()+'원';
+}
+const pct = v=>(v>=0?'+':'')+v.toFixed(1)+'%';
+const esc = s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+
+function total(){ return money + stocks.reduce((t,s)=>t+s.qty*s.price,0); }
+function updWallet(){
+ $('money').textContent = short(money);
+ $('debt').textContent = debt>0 ? '빚: '+short(debt) : '';
+ const r = (total()-debt-START)/START*100;
+ const el=$('rate'); el.textContent='수익률: '+r.toFixed(1)+'%'; el.className=r>=0?'up':'dn';
+}
+
+let tt;
+function toast(t){ const e=$('toast'); e.textContent=t; e.classList.add('show'); clearTimeout(tt); tt=setTimeout(()=>e.classList.remove('show'),900); }
+
+/* ---------- 거래 ---------- */
+let streak = {id:null,dir:0,n:0};
+function trade(s,dir){
+ let n = step==='MAX' ? Infinity : step;
+ if(dir>0){
+  n = Math.min(n, Math.floor(money/s.price));
+  if(n<=0){ toast('돈이 부족해요'); return false; }
+  s.avg = (s.avg*s.qty + s.price*n)/(s.qty+n);
+  s.qty += n; money -= n*s.price;
+ }else{
+  n = Math.min(n, s.qty);
+  if(n<=0){ toast('보유 수량이 없어요'); return false; }
+  s.qty -= n; money += n*s.price;
+  if(s.qty===0) s.avg=0;
+ }
+ if(streak.id!==s.id||streak.dir!==dir) streak={id:s.id,dir,n:0};
+ streak.n += n;
+ toast(s.name+' '+(dir>0?'매수 ':'매도 ')+streak.n.toLocaleString()+'주');
+ updCard(s); updWallet(); if(mstock===s) drawChart();
+ return step!=='MAX';
+}
+function hold(btn,fn){
+ let t=null;
+ const stop=()=>{ clearTimeout(t); t=null; btn.classList.remove('hold'); streak={id:null,dir:0,n:0}; };
+ btn.addEventListener('pointerdown',e=>{
+  e.preventDefault();
+  try{btn.setPointerCapture(e.pointerId)}catch(_){}
+  btn.classList.add('hold'); streak={id:null,dir:0,n:0};
+  if(!fn()) { btn.classList.remove('hold'); return; }
+  let d=300;
+  const loop=()=>{ if(!fn()) return stop(); d=Math.max(35,d*.85); t=setTimeout(loop,d); };
+  t=setTimeout(loop,380);
+ });
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,stop));
+ btn.addEventListener('contextmenu',e=>e.preventDefault());
+}
+
+/* ---------- 화면 ---------- */
+function spark(s){
+ const h=s.hist.slice(-40), mn=Math.min(...h), mx=Math.max(...h), r=mx-mn||1;
+ const pts=h.map((v,i)=>(i/(Math.max(h.length-1,1))*100).toFixed(1)+','+(20-(v-mn)/r*20).toFixed(1)).join(' ');
+ const c=h[h.length-1]>=h[0]?'#e2231a':'#1a5cff';
+ return '<polyline points="'+pts+'" fill="none" stroke="'+c+'" stroke-width="1.6" vector-effect="non-scaling-stroke"/>';
+}
+function updCard(s){
+ const c=document.querySelector('[data-id="'+s.id+'"]'); if(!c) return;
+ c.querySelector('.q').textContent='보유 수량: '+s.qty.toLocaleString()+'개';
+ const av=c.querySelector('.av');
+ if(s.qty>0){
+  const r=(s.price-s.avg)/s.avg*100;
+  av.innerHTML='평균단가 '+won(s.avg)+' <b class="'+(r>=0?'up':'dn')+'">'+pct(r)+'</b>';
+ }else av.textContent='평균단가 -';
+ const ch=(s.price-s.prev)/s.prev*100;
+ c.querySelector('.pr').innerHTML=won(s.price)+'<span class="ch '+(ch>=0?'up':'dn')+'">'+(ch>=0?'▲':'▼')+Math.abs(ch).toFixed(1)+'%</span>';
+ c.querySelector('svg').innerHTML=spark(s);
+}
+function render(){
+ document.querySelectorAll('#side button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+ const cat=CATS.find(c=>c.id===tab);
+ $('title').textContent = TABS.find(t=>t.id===tab).label;
+ const v=$('view');
+ if(cat){
+  const list=stocks.filter(s=>s.cat===tab);
+  v.innerHTML='<div class="grid">'+list.map(s=>
+   '<div class="card" data-id="'+s.id+'"><div class="nm" style="color:'+s.color+'">'+esc(s.name)+'</div>'+
+   '<div class="q"></div><div class="av"></div><div class="pr"></div>'+
+   '<svg class="sp" viewBox="0 0 100 20" preserveAspectRatio="none"></svg>'+
+   '<div class="bt"><button class="buy">매수</button><button class="sell">매도</button></div></div>').join('')+'</div>';
+  list.forEach(s=>{
+   const c=v.querySelector('[data-id="'+s.id+'"]');
+   c.addEventListener('click',e=>{ if(!e.target.closest('button')) openChart(s); });
+   hold(c.querySelector('.buy'),()=>trade(s,1));
+   hold(c.querySelector('.sell'),()=>trade(s,-1));
+   updCard(s);
+  });
+ } else if(tab==='port') renderPort();
+ else if(tab==='news') renderNews();
+ else if(tab==='coupon') renderCoupon();
+ else if(tab==='bank') renderBank();
+ else if(tab==='save') renderSave();
+}
+function renderPort(){
+ const own=stocks.filter(s=>s.qty>0);
+ const ev=own.reduce((t,s)=>t+s.qty*s.price,0), cost=own.reduce((t,s)=>t+s.qty*s.avg,0);
+ $('view').innerHTML='<div class="panel"><h2>순자산 '+won(total()-debt)+' · 현금 '+won(money)+(debt>0?' · <span class="dn">대출 '+won(debt)+'</span>':'')+'</h2>'+
+  (own.length?'<div style="overflow-x:auto"><table><thead><tr><th>종목</th><th>수량</th><th>평균단가</th><th>현재가</th><th>평가금액</th><th>손익</th></tr></thead><tbody>'+
+  own.map(s=>{const p=(s.price-s.avg)*s.qty, r=(s.price-s.avg)/s.avg*100;
+   return '<tr><td style="color:'+s.color+';font-weight:800">'+esc(s.name)+'</td><td>'+s.qty.toLocaleString()+'</td><td>'+won(s.avg)+'</td><td>'+won(s.price)+'</td><td>'+won(s.qty*s.price)+'</td><td class="'+(p>=0?'up':'dn')+'">'+(p>=0?'+':'')+won(p)+' ('+pct(r)+')</td></tr>';}).join('')+
+  '</tbody></table></div><p>주식 평가금액 '+won(ev)+' / 매입금액 '+won(cost)+' → <b class="'+(ev>=cost?'up':'dn')+'">'+(ev>=cost?'+':'')+won(ev-cost)+'</b></p>'
+  :'<p class="note">아직 보유한 주식이 없어요. 국내 주식부터 사 보세요!</p>')+'</div>';
+}
+function renderNews(){
+ $('view').innerHTML='<div class="panel"><h2>뉴스 속보</h2><div class="log">'+
+  (news.length?news.map(n=>'<div><time>'+n.t+'</time>'+esc(n.text)+'</div>').join(''):'<p class="note">아직 뉴스가 없어요.</p>')+'</div></div>';
+}
+function renderCoupon(){
+ const sl=slotNow(), list=slotCoupons(sl);
+ $('view').innerHTML='<div class="panel"><h2>쿠폰 이벤트 <span class="note">다음 쿠폰까지 <b id="cd"></b></span></h2>'+
+  '<p class="note">쿠폰은 5분마다 새로 바뀌어요. 쿠폰마다 한 번씩 받을 수 있어요.</p>'+
+  '<div class="cps">'+list.map((c,i)=>{const u=used[sl+':'+c.code];
+   return '<div class="cp'+(i===2?' gold':'')+'"><div><div class="note">'+c.label+'</div><b class="cc">'+esc(c.code)+'</b><div class="ca">'+won(c.amt)+'</div></div>'+
+   '<button class="big" data-i="'+i+'"'+(u?' disabled':'')+'>'+(u?'받음':'받기')+'</button></div>';}).join('')+'</div>'+
+  '<form class="row" id="cf"><input id="ci" placeholder="쿠폰 코드 직접 입력" autocomplete="off"><button>사용</button></form><p id="cm" class="note"></p></div>';
+ const use=c=>{
+  const m=$('cm'), k=sl+':'+c;
+  const f=slotCoupons(slotNow()).find(x=>x.code===c);
+  if(!f||slotNow()!==sl){ m.textContent='없거나 기간이 지난 쿠폰이에요.'; return; }
+  if(used[k]){ m.textContent='이미 받은 쿠폰이에요.'; return; }
+  used[k]=1; money+=f.amt; updWallet(); save();
+  toast(won(f.amt)+' 받았어요!'); renderCoupon(); $('cm').textContent=f.code+' → '+won(f.amt)+' 받았어요!';
+ };
+ $('view').querySelectorAll('.cp button').forEach(b=>b.onclick=()=>use(list[+b.dataset.i].code));
+ $('cf').addEventListener('submit',e=>{ e.preventDefault(); use($('ci').value.trim()); });
+ updCd();
+}
+function updCd(){
+ const e=$('cd'); if(!e) return;
+ const left=SLOT-(Date.now()%SLOT), m=Math.floor(left/60000), sc=Math.floor(left/1000)%60;
+ e.textContent=m+':'+String(sc).padStart(2,'0');
+}
+function loanMax(){ return Math.max(LOAN_MIN, Math.floor((total()-debt)*3)); }
+function renderBank(){
+ const B=[100000,1000000,10000000,100000000,'ALL'];
+ $('view').innerHTML='<div class="panel"><h2>은행 대출</h2>'+
+  '<div class="bank"><div><span class="note">대출금</span><b id="bd" class="dn"></b></div><div><span class="note">더 빌릴 수 있는 돈</span><b id="bl"></b></div><div><span class="note">다음 이자까지</span><b id="bc"></b></div><div><span class="note">갚을 수 있는 현금</span><b id="bk"></b></div></div>'+
+  '<p class="note">이자는 1분마다 대출금의 1%가 붙어요. 한도는 순자산의 3배(최소 100만 원)예요.</p>'+
+  '<h3>빌리기</h3><div class="row">'+B.map(a=>'<button class="big" data-b="'+a+'">'+(a==='ALL'?'한도까지':short(a).replace('약',''))+'</button>').join('')+'</div>'+
+  '<h3>갚기</h3><div class="row">'+B.map(a=>'<button class="big red" data-r="'+a+'">'+(a==='ALL'?'현금으로 최대 갚기':short(a).replace('약',''))+'</button>').join('')+'</div><p id="bm" class="note"></p></div>';
+ const m=()=>$('bm');
+ $('view').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{
+  const room=loanMax()-debt, a=b.dataset.b==='ALL'?room:Math.min(+b.dataset.b,room);
+  if(a<=0){ m().textContent='한도가 다 찼어요.'; return; }
+  debt+=a; money+=a; updWallet(); updBank(); save(); m().textContent=won(a)+' 빌렸어요.';
+ });
+ $('view').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{
+  if(debt<=0){ m().textContent='갚을 빚이 없어요.'; return; }
+  const cash=Math.floor(money), want=b.dataset.r==='ALL'?Math.min(debt,cash):Math.min(+b.dataset.r,debt);
+  if(want>cash||cash<=0){ m().textContent='현금이 부족해요. 지금 현금 '+won(cash)+'까지만 갚을 수 있어요.'; return; }
+  const a=want;
+  debt-=a; money-=a; updWallet(); updBank(); save(); m().textContent=won(a)+' 갚았어요.'+(debt===0?' 빚을 다 갚았어요!':'');
+ });
+ updBank();
+}
+function updBank(){
+ if(!$('bd')) return;
+ $('bd').textContent=won(debt);
+ $('bl').textContent=won(Math.max(0,loanMax()-debt));
+ const left=60-(tickN%60); $('bc').textContent=debt>0?left+'초':'-';
+ const cash=Math.floor(money); $('bk').textContent=won(Math.min(cash,debt));
+ document.querySelectorAll('[data-r]').forEach(b=>{ const need=b.dataset.r==='ALL'?1:Math.min(+b.dataset.r,debt); b.disabled=debt<=0||cash<need; });
+}
+function openChart(s){ mstock=s; $('modal').hidden=false; $('mname').textContent=s.name; $('mname').style.color=s.color; drawChart(); }
+function closeChart(){ mstock=null; $('modal').hidden=true; }
+function drawChart(){
+ const s=mstock; if(!s) return;
+ const h=s.hist, svg=$('mchart'), W=svg.clientWidth||600, H=svg.clientHeight||240, L=8, Rm=8, T=14, Bm=22;
+ const vals=s.qty>0?h.concat([s.avg]):h, mn=Math.min(...vals), mx=Math.max(...vals), r=(mx-mn)||1;
+ const X=i=>L+i/(h.length-1)*(W-L-Rm), Y=v=>T+(1-(v-mn)/r)*(H-T-Bm);
+ const up=h[h.length-1]>=h[0], col=up?'#d4140b':'#0b4fe0';
+ const line=h.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
+ let g='<rect x="0" y="0" width="'+W+'" height="'+H+'" fill="#fafbfc"/>';
+ [0,.5,1].forEach(f=>{ const y=T+f*(H-T-Bm); g+='<line x1="'+L+'" x2="'+(W-Rm)+'" y1="'+y+'" y2="'+y+'" stroke="#e3e6ea"/>'; });
+ g+='<polygon points="'+X(0)+','+(H-Bm)+' '+line+' '+X(h.length-1)+','+(H-Bm)+'" fill="'+col+'" opacity=".08"/>';
+ g+='<polyline points="'+line+'" fill="none" stroke="'+col+'" stroke-width="2"/>';
+ if(s.qty>0){ const y=Y(s.avg); g+='<line x1="'+L+'" x2="'+(W-Rm)+'" y1="'+y+'" y2="'+y+'" stroke="#e08a00" stroke-width="1.5" stroke-dasharray="6 4"/><text x="'+(L+4)+'" y="'+(y-5)+'" fill="#b86e00" font-size="13" font-weight="700">평균단가 '+won(s.avg)+'</text>'; }
+ g+='<text x="'+(W-Rm)+'" y="12" text-anchor="end" fill="#666" font-size="12">최고 '+won(mx===s.avg&&s.qty>0?Math.max(...h):Math.max(...h))+'</text>';
+ g+='<text x="'+(W-Rm)+'" y="'+(H-Bm-4)+'" text-anchor="end" fill="#666" font-size="12">최저 '+won(Math.min(...h))+'</text>';
+ g+='<text x="'+L+'" y="'+(H-6)+'" fill="#666" font-size="12">5분 전</text><text x="'+(W-Rm)+'" y="'+(H-6)+'" text-anchor="end" fill="#666" font-size="12">지금</text>';
+ g+='<circle cx="'+X(h.length-1)+'" cy="'+Y(h[h.length-1])+'" r="4" fill="'+col+'"/>';
+ svg.setAttribute('viewBox','0 0 '+W+' '+H); svg.innerHTML=g;
+ const ch=(s.price-h[0])/h[0]*100;
+ $('mstat').innerHTML='<b style="font-size:1.4em">'+won(s.price)+'</b> <span class="'+(ch>=0?'up':'dn')+'">5분간 '+pct(ch)+'</span><br>'+
+  '보유 '+s.qty.toLocaleString()+'개'+(s.qty>0?' · 평균단가 '+won(s.avg)+' · <span class="'+(s.price>=s.avg?'up':'dn')+'">'+pct((s.price-s.avg)/s.avg*100)+'</span>':'');
+}
+function renderSave(){
+ $('view').innerHTML='<div class="panel"><h2>저장</h2><p class="note">게임은 10초마다 이 브라우저에 자동 저장돼요. 다른 기기로 옮길 땐 저장 코드를 복사해 붙여 넣으세요.</p>'+
+  '<div class="row"><button class="big" id="sv">지금 저장</button><button class="big" id="cp">저장 코드 복사</button><button class="big red" id="rs">처음부터</button></div>'+
+  '<div class="row"><textarea id="code" rows="3" placeholder="저장 코드 붙여넣기"></textarea></div><div class="row"><button class="big" id="ld">코드로 불러오기</button></div><p id="sm" class="note"></p></div>';
+ const m=$('sm');
+ $('sv').onclick=()=>{ m.textContent=save()?'저장했어요.':'이 브라우저는 자동 저장이 안 돼요. 저장 코드를 쓰세요.'; };
+ $('cp').onclick=async()=>{ const c=code(); $('code').value=c; try{await navigator.clipboard.writeText(c); m.textContent='복사했어요.';}catch(_){ m.textContent='아래 칸의 코드를 직접 복사하세요.'; } };
+ $('ld').onclick=()=>{ try{ load(JSON.parse(decodeURIComponent(escape(atob($('code').value.trim()))))); m.textContent='불러왔어요.'; updWallet(); }catch(_){ m.textContent='코드가 올바르지 않아요.'; } };
+ let armed=false;
+ $('rs').onclick=()=>{ if(!armed){ armed=true; $('rs').textContent='정말 초기화? 한 번 더'; return; } reset(); m.textContent='처음부터 다시 시작해요.'; $('rs').textContent='처음부터'; armed=false; };
+}
+
+/* ---------- 시세 ---------- */
+let tickN=0;
+function gauss(){ return (Math.random()+Math.random()+Math.random()-1.5)/0.5; }
+function tick(){
+ tickN++;
+ const now=Date.now();
+ active=active.filter(a=>a.end>now);
+ const cat=CATS.find(c=>c.id===tab);
+ stocks.forEach(s=>{
+  const C=CATS.find(c=>c.id===s.cat), vol=C.vol;
+  s.base*=1+C.grow;
+  let bias=C.grow-0.004*Math.log(s.price/s.base);
+  active.forEach(a=>{ if(a.cat===s.cat||a.id===s.id) bias+=a.bias; });
+  s.prev=s.price;
+  s.price=Math.max(1,Math.round(s.price*(1+gauss()*vol+bias)));
+  s.hist.push(s.price); if(s.hist.length>300) s.hist.shift();
+  if(cat&&s.cat===tab) updCard(s);
+ });
+ if(tab==='port'&&tickN%2===0) renderPort();
+ if(mstock) drawChart();
+ if(debt>0&&tickN%60===0){ const it=Math.ceil(debt*RATE); debt+=it; toast('대출 이자 '+won(it)+' 붙었어요'); if(total()-debt<0) $('news').textContent='뉴스: ⚠ 빚이 자산보다 많아요!'; }
+ if(tab==='bank') updBank();
+ const sl=slotNow();
+ if(sl!==lastSlot){ lastSlot=sl; toast('🎁 새 쿠폰이 나왔어요!'); $('news').textContent='뉴스: 새 쿠폰 이벤트 시작!'; if(tab==='coupon') renderCoupon(); }
+ else if(tab==='coupon') updCd();
+ updWallet();
+ if(tickN%18===0) makeNews();
+ if(tickN%10===0) save();
+}
+const UP=['폭등','급등','호재 발표','대박'], DOWN=['폭망','급락','악재 발생','쪽박'];
+function makeNews(){
+ const good=Math.random()<.5, big=Math.random()<.35;
+ const b=(good?1:-1)*(big?.035:.015), word=(good?UP:DOWN)[(big?0:1)+(Math.random()<.5?0:2)];
+ let text, item;
+ if(Math.random()<.45){
+  const c=CATS[Math.floor(Math.random()*CATS.length)];
+  const nm={dom:'국내주',ovs:'해외주',mega:'글로벌 대형주',kospi:'국내 대형주'}[c.id];
+  text=nm+' '+word; item={cat:c.id,bias:b};
+ }else{
+  const s=stocks[Math.floor(Math.random()*stocks.length)];
+  text=s.name+' '+word; item={id:s.id,bias:b*1.6};
+ }
+ item.end=Date.now()+(big?9000:14000);
+ active.push(item);
+ const d=new Date();
+ news.unshift({t:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),text});
+ news=news.slice(0,40);
+ $('news').textContent='뉴스: '+text;
+ if(tab==='news') renderNews();
+}
+
+/* ---------- 저장 ---------- */
+function data(){ return {v:1,money,debt,used,news:news.slice(0,15),s:stocks.map(s=>[s.id,s.price,s.qty,s.avg,s.base])}; }
+function code(){ return btoa(unescape(encodeURIComponent(JSON.stringify(data())))); }
+function save(){ try{ localStorage.setItem(KEY,JSON.stringify(data())); return true; }catch(_){ return false; } }
+function load(d){
+ if(!d||typeof d.money!=='number') throw 0;
+ money=d.money; debt=d.debt||0; used={}; Object.keys(d.used||{}).forEach(k=>{ if(+k.split(':')[0]>=slotNow()-1) used[k]=1; }); news=d.news||[];
+ (d.s||[]).forEach(([id,p,q,a,b])=>{ const s=byId[id]; if(s){ s.base=b||Math.max(s.base,p); s.price=s.prev=p; seedHist(s); s.qty=q; s.avg=a; } });
+ render();
+}
+function reset(){
+ money=START; debt=0; used={}; news=[]; active=[]; closeChart();
+ stocks.forEach(s=>{ s.base=s.start; s.price=s.prev=s.base; seedHist(s); s.qty=0; s.avg=0; });
+ save(); updWallet(); render();
+}
+
+/* ---------- 시작 ---------- */
+$('side').innerHTML=TABS.map(t=>'<button data-t="'+t.id+'">'+t.label+'</button>').join('');
+$('side').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b){ tab=b.dataset.t; render(); } });
+$('step').innerHTML=STEPS.map(s=>'<button data-s="'+s+'">'+(s==='MAX'?'최대':s+'주')+'</button>').join('');
+$('step').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; step=b.dataset.s==='MAX'?'MAX':+b.dataset.s; [...$('step').children].forEach(x=>x.classList.toggle('on',x===b)); });
+$('step').children[0].classList.add('on');
+$('mx').onclick=closeChart;
+$('modal').addEventListener('click',e=>{ if(e.target.id==='modal') closeChart(); });
+hold($('mbuy'),()=>mstock?trade(mstock,1):false);
+hold($('msell'),()=>mstock?trade(mstock,-1):false);
+try{ const raw=localStorage.getItem(KEY); if(raw) load(JSON.parse(raw)); }catch(_){}
+render(); updWallet();
+setInterval(tick,1000);
+addEventListener('pagehide',save);
+}
+</script>
+</body>
+</html>
