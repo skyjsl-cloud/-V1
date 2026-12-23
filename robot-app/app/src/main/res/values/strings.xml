@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">로봇 비서</string>
+    <string name="note_label">로봇 비서 (문자·카톡 읽기)</string>
+    <color name="ic_bg">#BFE6F2</color>
+</resources>

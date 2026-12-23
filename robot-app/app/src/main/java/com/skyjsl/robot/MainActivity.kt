@@ -1,0 +1,290 @@
+package com.skyjsl.robot
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.Settings
+import android.service.notification.NotificationListenerService
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.view.View
+import android.view.WindowManager
+import android.webkit.GeolocationPermissions
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.util.Locale
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private lateinit var audio: AudioManager
+    private val main = Handler(Looper.getMainLooper())
+    private var sr: SpeechRecognizer? = null
+    private var srId = -1
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
+    private var muted = false
+    private val asks = HashMap<Int, (Boolean) -> Unit>()
+    private var askNo = 100
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        audio = getSystemService(AudioManager::class.java)
+        tts = TextToSpeech(this) { ttsReady = it == TextToSpeech.SUCCESS }
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(id: String) = js("__tts", id, "start")
+            override fun onDone(id: String) = js("__tts", id, "end")
+            override fun onStop(id: String, interrupted: Boolean) = js("__tts", id, "end")
+            @Deprecated("Deprecated in Java")
+            override fun onError(id: String) = js("__tts", id, "error")
+            override fun onError(id: String, code: Int) = js("__tts", id, "error")
+        })
+        web = WebView(this)
+        setContentView(web)
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            allowFileAccess = false
+            allowContentAccess = false
+            textZoom = 100
+        }
+        web.webViewClient = object : WebViewClient() {
+            // 앱 안에 든 파일만 https 주소처럼 보여 준다
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
+                if (r.url.host != HOST) return null
+                val name = r.url.path.orEmpty().trimStart('/')
+                val type = when { name.endsWith(".html") -> "text/html"; name.endsWith(".js") -> "text/javascript"; else -> "" }
+                return try {
+                    if (type.isEmpty()) throw java.io.IOException()
+                    WebResourceResponse(type, "utf-8", assets.open(name))
+                } catch (e: java.io.IOException) {
+                    WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                }
+            }
+            // 전화·연락처 기능이 있는 화면이므로 다른 사이트로는 이동하지 않는다
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != HOST
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(origin: String, cb: GeolocationPermissions.Callback) =
+                need(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION)) { cb.invoke(origin, it, false) }
+        }
+        web.addJavascriptInterface(Bridge(), "Native")
+        web.loadUrl("https://$HOST/index.html")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        shown = this
+        hideBars()
+        if (noteAllowed() && NoteService.live == null)
+            NotificationListenerService.requestRebind(ComponentName(this, NoteService::class.java))
+        js("__resume")
+    }
+
+    override fun onPause() {
+        shown = null
+        srId = -1
+        sr?.cancel()
+        tts?.stop()
+        unmute()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        sr?.destroy()
+        tts?.shutdown()
+        web.destroy()
+        super.onDestroy()
+    }
+
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) hideBars() }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { moveTaskToBack(true) }
+
+    @Suppress("DEPRECATION")
+    private fun hideBars() {
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+    }
+
+    /** 페이지의 함수를 부른다. 값은 모두 JSON으로 감싸 코드로 실행되지 않게 한다. */
+    fun js(fn: String, vararg a: Any) {
+        val args = a.joinToString(",") { if (it is String) JSONObject.quote(it) else it.toString() }
+        main.post { if (!isDestroyed) web.evaluateJavascript("window.$fn&&window.$fn($args)", null) }
+    }
+
+    // ---- 권한 ----
+    private fun has(p: String) = checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+    private fun need(p: Array<String>, done: (Boolean) -> Unit) {
+        if (p.all(::has)) return done(true)
+        asks[++askNo] = done
+        requestPermissions(p, askNo)
+    }
+    override fun onRequestPermissionsResult(code: Int, p: Array<out String>, r: IntArray) {
+        asks.remove(code)?.invoke(r.isNotEmpty() && r.all { it == PackageManager.PERMISSION_GRANTED })
+    }
+    private fun noteAllowed() =
+        Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
+            .split(":").any { ComponentName.unflattenFromString(it)?.packageName == packageName }
+
+    // ---- 듣기 시작할 때 나는 '띵' 소리 줄이기 ----
+    private val unmuteLater = Runnable { unmute() }
+    private fun mute() {
+        if (muted || audio.isMusicActive || audio.isStreamMute(AudioManager.STREAM_MUSIC)) return
+        try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_MUTE, 0); muted = true } catch (e: SecurityException) { return }
+        main.postDelayed(unmuteLater, 1500)
+    }
+    private fun unmute() {
+        main.removeCallbacks(unmuteLater)
+        if (!muted) return
+        muted = false
+        try { audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_UNMUTE, 0) } catch (_: SecurityException) {}
+    }
+
+    // ---- 음성 인식 ----
+    private fun startListen(lang: String, id: Int) {
+        if (shown == null) return srEnd(id, "aborted")
+        if (!has(Manifest.permission.RECORD_AUDIO)) return srEnd(id, "not-allowed")
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return srEnd(id, "service-not-allowed")
+        val r = sr ?: SpeechRecognizer.createSpeechRecognizer(this).also { sr = it }
+        srId = id
+        r.setRecognitionListener(Ears(id))
+        mute()
+        r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang)
+            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName))
+    }
+    private fun srEnd(id: Int, err: String) = js("__sr", id, "end", err)
+
+    private inner class Ears(val id: Int) : RecognitionListener {
+        private fun first(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+        override fun onReadyForSpeech(b: Bundle?) { main.postDelayed(unmuteLater, 400) }
+        override fun onBeginningOfSpeech() { if (id == srId) js("__sr", id, "speech", "") }
+        override fun onRmsChanged(v: Float) {}
+        override fun onBufferReceived(b: ByteArray?) {}
+        override fun onEndOfSpeech() {}
+        override fun onEvent(t: Int, b: Bundle?) {}
+        override fun onPartialResults(b: Bundle?) { val t = first(b); if (id == srId && t.isNotEmpty()) js("__sr", id, "partial", t) }
+        override fun onResults(b: Bundle?) {
+            if (id != srId) return
+            srId = -1
+            unmute()
+            val t = first(b)
+            if (t.isNotEmpty()) js("__sr", id, "final", t)
+            srEnd(id, if (t.isEmpty()) "no-speech" else "")
+        }
+        override fun onError(e: Int) {
+            if (id != srId) return
+            srId = -1
+            unmute()
+            if (e == SpeechRecognizer.ERROR_CLIENT || e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || e >= 10) { sr?.destroy(); sr = null }
+            srEnd(id, when (e) {
+                SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "no-speech"
+                SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "not-allowed"
+                SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> "network"
+                SpeechRecognizer.ERROR_AUDIO -> "audio-capture"
+                12, 13 -> "language-not-supported"
+                else -> "aborted"
+            })
+        }
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun listen(lang: String, id: Int) { main.post { startListen(lang, id) } }
+        @JavascriptInterface fun stopListen(id: Int) { main.post { if (id == srId) sr?.stopListening() } }
+        @JavascriptInterface fun cancelListen(id: Int) { main.post { if (id == srId) { srId = -1; sr?.cancel(); unmute() } } }
+
+        @JavascriptInterface fun speak(text: String, lang: String, rate: Float, id: String) {
+            main.post {
+                unmute()
+                val t = tts
+                if (t == null || !ttsReady || shown == null) { js("__tts", id, "error"); return@post }
+                t.setLanguage(Locale.forLanguageTag(lang))
+                t.setSpeechRate(rate)
+                if (t.speak(text, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) js("__tts", id, "error")
+            }
+        }
+        @JavascriptInterface fun hush() { main.post { tts?.stop() } }
+
+        /** what: mic 또는 phone. 결과는 __perm(번호, 허용됨) */
+        @JavascriptInterface fun ask(what: String, id: Int) {
+            val p = if (what == "mic") arrayOf(Manifest.permission.RECORD_AUDIO)
+            else arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
+            main.post { need(p) { js("__perm", id, it) } }
+        }
+        @JavascriptInterface fun state(): String = JSONObject()
+            .put("mic", has(Manifest.permission.RECORD_AUDIO))
+            .put("phone", has(Manifest.permission.READ_CONTACTS) && has(Manifest.permission.CALL_PHONE))
+            .put("note", noteAllowed()).toString()
+
+        @JavascriptInterface fun appSettings() { main.post {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } }
+        @JavascriptInterface fun noteSettings() { main.post {
+            val all = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            try {
+                if (Build.VERSION.SDK_INT < 30) startActivity(all)
+                else startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+                    Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+                    ComponentName(this@MainActivity, NoteService::class.java).flattenToString()))
+            } catch (e: android.content.ActivityNotFoundException) { startActivity(all) }
+        } }
+        @JavascriptInterface fun notes(): String = (NoteService.live?.active() ?: JSONArray()).toString()
+
+        @JavascriptInterface fun inCall(): Boolean = audio.mode != AudioManager.MODE_NORMAL
+
+        @JavascriptInterface fun contacts(): String {
+            val out = JSONArray()
+            if (!has(Manifest.permission.READ_CONTACTS)) return "[]"
+            contentResolver.query(Phone.CONTENT_URI, arrayOf(Phone.CONTACT_ID, Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.IS_SUPER_PRIMARY, Phone.LABEL), null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val type = c.getInt(3)
+                    out.put(JSONObject().put("id", c.getLong(0)).put("name", c.getString(1) ?: continue).put("num", c.getString(2) ?: continue)
+                        .put("mobile", type == Phone.TYPE_MOBILE).put("main", c.getInt(4) != 0)
+                        .put("label", Phone.getTypeLabel(resources, type, c.getString(5) ?: "").toString()))
+                }
+            }
+            return out.toString()
+        }
+
+        /** ok: 바로 걺, dial: 번호만 입력된 전화 화면을 엶 */
+        @JavascriptInterface fun call(num: String): String {
+            val n = num.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
+            if (n.isEmpty() || shown == null) return "err"
+            val direct = has(Manifest.permission.CALL_PHONE) && n.length >= 7 && n.none { it == '*' || it == '#' }
+            return try {
+                startActivity(Intent(if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", n, null)))
+                if (direct) "ok" else "dial"
+            } catch (e: Exception) { "err" }
+        }
+    }
+
+    companion object {
+        const val HOST = "appassets.androidplatform.net"
+        /** 화면에 보일 때만 값이 있다 */
+        @Volatile var shown: MainActivity? = null
+    }
+}
