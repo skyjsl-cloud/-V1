@@ -347,9 +347,9 @@ async function converse(q,my){
     first=false;$('q').textContent=q;
     if(await appCmd(q,my))return;
     if(wantsQuiz(q)){tr('들은 말: '+q);await quiz(my,!/퀴즈|센스/.test(q));return}
-    if(/^시계(모드|화면)?(로)?(해줘|바꿔줘|보여줘|켜줘|켜)?$/.test(norm(q))){zNext='clock';return}
+    if(/^(대기|슬립|큰)?(화면|모드)?(을|를|은)?(시계|시게|클락|clock)(모드|화면)?(으로|로|를|을|좀)?(해줘|해달라|해주세요|해|바꿔줘|바꿔달라|바꿔|보여줘|보여달라|보여|켜줘|켜|띄워줘|띄워|전환해줘|전환|줘)?(요)?$/.test(norm(q))){zNext='clock';return}
 const zz=norm(q).match(/^(이제|그만)?(잘자|자|자러가|잠자기|잠자|쉬어|대기|슬립|슬리프|sleep|수면|절전)(모드|화면)?(으로|로)?(좀)?(해줘|해달라|해주세요|해|바꿔줘|바꿔달라|바꿔|켜줘|켜|들어가|들어가줘|전환|전환해줘|가줘|가|줘)?(요)?$/);
-    if(zz){zNext=/대기/.test(zz[2])&&cfg.rest==='clock'?'clock':'sleep';return}
+    if(zz){zNext=/자/.test(zz[2])?'sleep':cfg.rest==='clock'?'clock':'sleep';return}
     if(/^(그만|됐어|고마워|잘가|stop|bye)$/.test(norm(q)))return;
     await answer(q,my);if(my!==token)return;q='';
   }}
