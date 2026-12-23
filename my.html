@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<title>내 AI 비서 (어른용)</title>
+<style>
+:root{--bg:#10243a;--panel:#19344f;--ink:#f4f1e6;--soft:#a9bfd2;--accent:#ffc94d;--listen:#62d6a4;--think:#8fb8ff}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo",sans-serif;overflow:hidden;word-break:keep-all}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:0;border-radius:14px;background:var(--panel);padding:12px 18px;min-height:48px;cursor:pointer}
+button.main{background:var(--accent);color:#2b2100;font-weight:700}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+#app{height:100%;position:relative;background:var(--skin);color:#17293b;overflow:hidden}
+#face{position:absolute;left:0;top:0;width:100%;height:calc(100% - 60px);background:none;border-radius:0;padding:6px 1% 0;display:flex;gap:2.5%;transition:width .35s}
+#app{--skin:#ffb648}body[data-s=listen] #app{--skin:#7fdcb4}body[data-s=think] #app{--skin:#9cc3ff}
+#app,#face path{transition:background .3s,fill .3s}
+#face svg{width:100%;height:100%;display:block}
+.iris,.pupil,.up,.low,.brow{transition:transform .3s}
+.lid{animation:blink 5s infinite}
+.iris{animation:look 9s infinite}
+.up{transform:translateY(16px)}.low{transform:translateY(34px)}
+body[data-s=off] .up{transform:translateY(120px)}
+body[data-s=listen] .iris{animation:none}body[data-s=listen] .pupil{transform:scale(1.28)}
+body[data-s=listen] .up{transform:translateY(-26px)}body[data-s=listen] .brow{transform:translateY(-6px)}
+body[data-s=think] .iris{animation:none;transform:translate(0,-34px)}body[data-s=think] .up{transform:translateY(44px)}
+body[data-s=think] .brow{transform:rotate(-5deg)}
+body[data-s=speak] .low{animation:smile .5s infinite alternate}body[data-s=speak] .iris{animation:talk .5s infinite alternate}
+@keyframes blink{0%,94%,100%{transform:none}96.5%{transform:translateY(215px)}}
+@keyframes look{0%,30%,100%{transform:none}35%,55%{transform:translate(-42px,4px)}60%,82%{transform:translate(42px,-6px)}87%{transform:none}}
+@keyframes smile{from{transform:translateY(4px)}to{transform:translateY(-26px)}}
+@keyframes talk{from{transform:translateY(3px)}to{transform:translateY(-11px)}}
+#bar{position:absolute;left:0;right:0;bottom:0;height:60px;display:flex;align-items:center;gap:10px;padding:0 max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+#clock{white-space:nowrap;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+#status{flex:1;min-width:0;font-size:clamp(16px,2.6vw,26px);font-weight:700;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bar button{padding:8px 12px;white-space:nowrap;font-size:15px;color:var(--ink)}
+#lang[aria-pressed=true]{background:#fff;color:#17293b;font-weight:700}
+#right{position:absolute;left:29%;right:0;top:0;bottom:60px;display:none;flex-direction:column;background:var(--bg);color:var(--ink);padding:14px max(20px,env(safe-area-inset-right)) 8px 20px;border-radius:0 0 0 24px}
+body[data-v=text] #face{width:29%;padding:0 1%;align-items:center;gap:4%}
+
+body[data-v=text] #right{display:flex}
+#q{color:var(--soft);font-size:clamp(16px,2.5vw,24px);margin:0 0 8px;min-height:1.4em}
+#a{flex:1;overflow:auto;font-size:clamp(22px,4vw,42px);line-height:1.5;font-weight:600;min-height:0}
+#a span{transition:opacity .2s}
+#a.reading span{opacity:.45}#a.reading span.on{opacity:1}
+#foot{color:var(--soft);font-size:13px;padding-top:6px}
+.cover{position:fixed;inset:0;background:var(--bg);overflow:auto;padding:24px;z-index:5}
+.box{max-width:680px;margin:auto;display:flex;flex-direction:column;gap:14px}
+.box h1{margin:0;font-size:26px}.box p{margin:0;line-height:1.6;color:var(--soft)}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+input,textarea{background:var(--panel);border:1px solid #3b5b7a;border-radius:12px;padding:12px;width:100%;font-size:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+#log{display:flex;flex-direction:column;gap:10px}
+#log div{background:var(--panel);border-radius:12px;padding:12px;line-height:1.5;overflow-wrap:anywhere}
+#log small{color:var(--soft)}
+@media(max-width:900px){#clock{display:none}}
+@media(orientation:portrait){#bar button{font-size:13px;padding:8px}#clock{display:none}body[data-v=text] #face{width:100%;height:24%}#right{left:0;top:24%;border-radius:0}}
+@media(prefers-reduced-motion:reduce){.lid,.iris,.low{animation:none!important}}
+</style>
+</head>
+<body data-s="off">
+<main id="app">
+  <button id="face" aria-label="눌러서 말하기 또는 멈추기"><svg viewBox="0 0 800 304" aria-hidden="true"><defs><clipPath id="ec"><ellipse rx="150" ry="122"/></clipPath><radialGradient id="ig" cy=".72" r=".8"><stop offset="0" stop-color="#ffb3e6"/><stop offset=".45" stop-color="#a65be0"/><stop offset="1" stop-color="#4b2aa0"/></radialGradient></defs>
+<g transform="translate(208 172)"><g>
+ <path class="brow" d="M-98-128Q-20-172 88-138" fill="none" stroke="#5b2f1d" stroke-width="20" stroke-linecap="round"/>
+ <g clip-path="url(#ec)"><rect x="-170" y="-140" width="340" height="280" fill="#fffdf6"/><ellipse cx="0" cy="-118" rx="170" ry="52" fill="#d9dfef"/>
+  <g class="iris"><g><circle r="92" fill="#4a1f63"/><circle r="85" fill="url(#ig)"/><g stroke="#ffffff" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"><path d="M0 56V74" transform="rotate(0)"/><path d="M0 56V74" transform="rotate(24)"/><path d="M0 56V74" transform="rotate(48)"/><path d="M0 56V74" transform="rotate(72)"/><path d="M0 56V74" transform="rotate(96)"/><path d="M0 56V74" transform="rotate(120)"/><path d="M0 56V74" transform="rotate(144)"/><path d="M0 56V74" transform="rotate(168)"/><path d="M0 56V74" transform="rotate(192)"/><path d="M0 56V74" transform="rotate(216)"/><path d="M0 56V74" transform="rotate(240)"/><path d="M0 56V74" transform="rotate(264)"/><path d="M0 56V74" transform="rotate(288)"/><path d="M0 56V74" transform="rotate(312)"/><path d="M0 56V74" transform="rotate(336)"/></g>
+   <circle class="pupil" r="47" fill="#1d1030"/><ellipse cx="-31" cy="-36" rx="27" ry="31" fill="#fff"/><circle cx="33" cy="33" r="13" fill="#fff"/><circle cx="8" cy="52" r="6" fill="#fff" fill-opacity=".8"/></g></g>
+  <g class="low"><path d="M-180 105Q0 60 180 105V330H-180Z" fill="var(--skin)"/><path d="M-180 105Q0 60 180 105" fill="none" stroke="#5b2f1d" stroke-width="7"/></g>
+  <g class="up"><g class="lid"><path d="M-180-420H180V-108Q0-150-180-108Z" fill="var(--skin)"/><path d="M-180-108Q0-150 180-108" fill="none" stroke="#5b2f1d" stroke-width="12"/></g></g></g>
+ <ellipse rx="150" ry="122" fill="none" stroke="#5b2f1d" stroke-width="10"/>
+ <path d="M-126-68L-166-94M-142-38L-184-52M-102-94L-132-126" stroke="#5b2f1d" stroke-width="11" stroke-linecap="round"/></g></g><g transform="translate(592 172)"><g transform="scale(-1 1)">
+ <path class="brow" d="M-98-128Q-20-172 88-138" fill="none" stroke="#5b2f1d" stroke-width="20" stroke-linecap="round"/>
+ <g clip-path="url(#ec)"><rect x="-170" y="-140" width="340" height="280" fill="#fffdf6"/><ellipse cx="0" cy="-118" rx="170" ry="52" fill="#d9dfef"/>
+  <g class="iris"><g transform="scale(-1 1)"><circle r="92" fill="#4a1f63"/><circle r="85" fill="url(#ig)"/><g stroke="#ffffff" stroke-opacity=".22" stroke-width="5" stroke-linecap="round"><path d="M0 56V74" transform="rotate(0)"/><path d="M0 56V74" transform="rotate(24)"/><path d="M0 56V74" transform="rotate(48)"/><path d="M0 56V74" transform="rotate(72)"/><path d="M0 56V74" transform="rotate(96)"/><path d="M0 56V74" transform="rotate(120)"/><path d="M0 56V74" transform="rotate(144)"/><path d="M0 56V74" transform="rotate(168)"/><path d="M0 56V74" transform="rotate(192)"/><path d="M0 56V74" transform="rotate(216)"/><path d="M0 56V74" transform="rotate(240)"/><path d="M0 56V74" transform="rotate(264)"/><path d="M0 56V74" transform="rotate(288)"/><path d="M0 56V74" transform="rotate(312)"/><path d="M0 56V74" transform="rotate(336)"/></g>
+   <circle class="pupil" r="47" fill="#1d1030"/><ellipse cx="-31" cy="-36" rx="27" ry="31" fill="#fff"/><circle cx="33" cy="33" r="13" fill="#fff"/><circle cx="8" cy="52" r="6" fill="#fff" fill-opacity=".8"/></g></g>
+  <g class="low"><path d="M-180 105Q0 60 180 105V330H-180Z" fill="var(--skin)"/><path d="M-180 105Q0 60 180 105" fill="none" stroke="#5b2f1d" stroke-width="7"/></g>
+  <g class="up"><g class="lid"><path d="M-180-420H180V-108Q0-150-180-108Z" fill="var(--skin)"/><path d="M-180-108Q0-150 180-108" fill="none" stroke="#5b2f1d" stroke-width="12"/></g></g></g>
+ <ellipse rx="150" ry="122" fill="none" stroke="#5b2f1d" stroke-width="10"/>
+ <path d="M-126-68L-166-94M-142-38L-184-52M-102-94L-132-126" stroke="#5b2f1d" stroke-width="11" stroke-linecap="round"/></g></g></svg></button>
+  <section id="right"><div id="q"></div><div id="a" aria-live="polite"></div>
+    <div id="foot">저는 사람이 아니라 AI예요. 틀릴 수 있으니 중요한 내용은 따로 확인하세요.</div></section>
+  <div id="bar"><div id="clock"></div><div id="status" role="status"></div><button id="lang" aria-pressed="false">영어로 말하기</button><button id="chk">글자·점검</button><button id="gear">설정</button></div>
+</main>
+
+<div class="cover" id="start"><div class="box">
+  <h1>내 AI 비서 (어른용)</h1>
+  <p id="startMsg"></p>
+  <p>저는 사람이 아니라 AI예요. 틀릴 수도 있으니 중요한 건 꼭 다시 확인해요.</p>
+  <button class="main" id="go">시작하기</button>
+  <button id="goSet">설정</button>
+</div></div>
+
+<div class="cover" id="micBox" hidden><div class="box">
+  <h1>마이크가 막혀 있어요</h1>
+  <p id="micWhy"></p>
+  <p>1. 크롬 주소창 왼쪽의 자물쇠(또는 설정) 모양을 누르고 권한에서 마이크를 허용하세요. 안 보이면 권한 재설정을 누르세요.</p>
+  <p>2. 그래도 안 되면 폰 설정 → 애플리케이션 → Chrome → 권한 → 마이크를 "앱 사용 중에만 허용"으로 바꾸세요.</p>
+  <p>3. 바꾼 뒤 아래 버튼을 누르세요.</p>
+  <div class="row"><button class="main" id="micRe">새로고침하고 다시 하기</button><button id="micX">글자로만 쓰기</button></div>
+</div></div>
+
+<div class="cover" id="chkBox" hidden><form class="box" id="chkForm">
+  <h1>글자로 질문 · 점검</h1>
+  <input id="typed" aria-label="질문" placeholder="예: 하늘은 왜 파래?" autocomplete="off">
+  <div class="row"><button class="main">물어보기</button><button type="button" id="sound">소리 시험</button><button type="button" id="mic">마이크 시험</button><button type="button" id="chkX">닫기</button></div>
+  <p id="chkMsg" role="status"></p>
+  <p>최근 동작 (위가 최신)</p><div id="trace" style="white-space:pre-line;font-size:15px;line-height:1.6;overflow-wrap:anywhere"></div>
+</form></div>
+
+<div class="cover" id="lock" hidden><form class="box" id="lockForm">
+  <h1>비밀번호</h1>
+  <input id="pinIn" type="password" inputmode="numeric" aria-label="비밀번호" autocomplete="off">
+  <p id="pinMsg"></p>
+  <div class="row"><button class="main">확인</button><button type="button" id="lockX">취소</button></div>
+</form></div>
+
+<div class="cover" id="set" hidden><form class="box" id="setForm">
+  <h1>설정</h1>
+  <label>부르는 이름<input id="fName" maxlength="12" required></label>
+  <label>사용할 AI<select id="fAi"></select></label>
+  <p id="aiInfo"></p>
+  <label id="keyRow">API 키<input id="fKey" type="password" autocomplete="off"></label>
+  <label id="urlRow">PC 주소<input id="fUrl" autocomplete="off"></label>
+  <label>모델<input id="fModel" list="models" autocomplete="off"></label><datalist id="models"></datalist>
+  <div class="row"><button type="button" id="test">연결 시험</button><button type="button" id="load">모델 목록 불러오기</button></div>
+  <p id="testMsg" role="status"></p>
+  <p>키는 AI마다 따로, 이 기기에만 저장돼요. 혼자 쓰는 어른용이라 시작할 때 비밀번호를 물어봐요.</p>
+  <label>비밀번호 (숫자 4자리 이상)<input id="fPin" type="password" inputmode="numeric" pattern="[0-9]{4,}" autocomplete="off" required></label>
+  <label style="flex-direction:row;align-items:center"><input id="fText" type="checkbox" style="width:24px;height:24px"> 답을 화면에 글자로도 보여주기</label>
+  <label>날씨 지역<input id="fCity" placeholder="서울" autocomplete="off"></label>
+  <label>하루 질문 횟수 제한<input id="fMax" type="number" min="1" max="1000" required></label>
+  <label>추가로 지킬 규칙<textarea id="fRule" rows="3" placeholder="예: 결론부터 한 문장으로 말하기"></textarea></label>
+  <div class="row"><button class="main">저장</button><button type="button" id="setX">닫기</button></div>
+  <h1>대화 기록</h1>
+  <p>최근 200개까지 이 폰에 남아요.</p>
+  <button type="button" id="logDel">기록 지우기</button>
+  <div id="log"></div>
+</form></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('my_'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('my_'+k,JSON.stringify(v))}catch{}}};
+let cfg=Object.assign({name:'자비스',ai:'gemini',keys:{},models:{},url:'http://localhost:11434',pin:'',max:100,rule:''},store.get('cfg',{}));
+let history=[],state='off',running=false,rec=null,token=0,english=false,wake=null,ctl=null;
+const AI={
+  gemini:{n:'제미나이 (무료 등급 있음)',m:'gemini-3.5-flash-lite',l:['gemini-3.5-flash-lite','gemini-3.8-flash','gemini-3.6-flash','gemini-3.1-flash-lite'],i:'키 만들기: aistudio.google.com. 무료 등급은 질문 내용이 구글 AI 개선에 쓰일 수 있으니 회사 정보나 개인정보는 말하지 마세요.'},
+  groq:{n:'Groq (무료 등급 있음, 빠름)',m:'openai/gpt-oss-120b',l:['openai/gpt-oss-120b','openai/gpt-oss-20b','llama-3.3-70b-versatile'],b:'https://api.groq.com/openai/v1',i:'키 만들기: console.groq.com'},
+  claude:{n:'Claude (유료)',m:'claude-haiku-5-5',l:['claude-haiku-5-5','claude-sonnet-5-6','claude-opus-5-6'],i:'키 만들기: platform.claude.com. 크레딧 충전이 필요해요.'},
+  openai:{n:'ChatGPT API (유료)',m:'gpt-6-luna',l:['gpt-6-luna'],b:'https://api.openai.com/v1',i:'키 만들기: platform.openai.com. 크레딧 충전이 필요해요.'},
+  pc:{n:'집 PC의 Ollama (무료, 키 없음)',m:'',l:[],i:'Ollama를 설치한 그 PC에서 이 페이지를 열 때 쓰세요. 폰에서는 브라우저가 연결을 막을 수 있어요. PC에서 OLLAMA_ORIGINS에 이 페이지 주소를 허용해야 해요.'}};
+class ApiError extends Error{constructor(s,m){super(m);this.status=s}}
+async function call(url,headers,body,signal){
+  const r=await fetch(url,{method:body?'POST':'GET',signal,headers:{...(body?{'content-type':'application/json'}:{}),...headers},body:body&&JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new ApiError(r.status,(d.error&&(d.error.message||d.error))||'');return d}
+const G='https://generativelanguage.googleapis.com/v1beta/';
+const base=c=>c.ai==='pc'?c.url.replace(/\/+$/,'')+'/v1':AI[c.ai].b;
+const heads=c=>{const k=c.keys[c.ai];return c.ai==='gemini'?{'x-goog-api-key':k}:c.ai==='claude'?{'x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}:k?{authorization:'Bearer '+k}:{}};
+const ready=c=>c.ai==='pc'?!!c.models.pc:!!c.keys[c.ai];
+/* 어느 AI든 같은 방식으로 묻고 글자만 돌려받기 */
+async function ask(c,sys,msgs,signal){
+  const m=c.models[c.ai]||AI[c.ai].m,list=c.ai==='gemini'?[...new Set([m,...AI.gemini.l])]:[m];let first;
+  for(const x of list)try{const r=await askOne(c,x,sys,msgs,signal);c.used=x;return r}catch(e){first=first||e;if(![404,429,500,503].includes(e.status))throw e}
+  throw first}
+async function askOne(c,m,sys,msgs,signal){const h=heads(c);
+  if(c.ai==='gemini'){const d=await call(G+'models/'+encodeURIComponent(m)+':generateContent',h,{systemInstruction:{parts:[{text:sys}]},contents:msgs.map(x=>({role:x.role==='user'?'user':'model',parts:[{text:x.content}]})),generationConfig:{maxOutputTokens:4000}},signal);
+    return (d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('')}
+  if(c.ai==='claude'){const d=await call('https://api.anthropic.com/v1/messages',h,{model:m,max_tokens:4000,system:sys,messages:msgs},signal);
+    return (d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('')}
+  const d=await call(base(c)+'/chat/completions',h,{model:m,messages:[{role:'system',content:sys},...msgs]},signal);
+  return (d.choices?.[0]?.message?.content||'').replace(/<think>[\s\S]*?<\/think>/g,'')}
+async function listModels(c){const h=heads(c);
+  if(c.ai==='gemini')return ((await call(G+'models?pageSize=1000',h)).models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/',''));
+  return ((await call((c.ai==='claude'?'https://api.anthropic.com/v1':base(c))+'/models',h)).data||[]).map(m=>m.id)}
+function why(e){const s=e.status;
+  if(e.name==='AbortError')return '답이 너무 늦어서 멈췄어요.';
+  if(!s&&!cfg.keys[cfg.ai]&&cfg.ai!=='pc')return '키가 비어 있어요.';
+  if(!s)return cfg.ai==='pc'?'PC의 AI에 연결하지 못했어요.':'인터넷 연결이 안 되거나 브라우저가 연결을 막았어요.';
+  if(cfg.ai==='gemini'){const t=e.message||'';
+    if(/leaked/i.test(t))return '키가 유출된 것으로 신고돼 막혔어요. 새 키를 만들어 주세요.';
+    if(/referer|referrer/i.test(t))return '키에 걸린 웹사이트 제한 때문에 막혔어요. 이 페이지 주소를 허용해 주세요.';
+    if(/free tier|billing/i.test(t)&&s===403)return '이 구글 프로젝트는 무료 등급을 쓸 수 없어요. 결제 연결이 필요해요.';
+    if(/location/i.test(t))return '지금 접속한 지역에서는 쓸 수 없대요. VPN을 꺼 주세요.';
+    if(s===403)return '키가 막혀 있거나 권한이 없어요. AI Studio에서 새 키를 만들어 주세요.'}
+  if(s===401||s===403||(s===400&&/key/i.test(e.message)))return '키가 맞지 않거나 권한이 없어요.';
+  if(s===404)return '모델 이름을 찾을 수 없어요. 설정에서 모델 목록을 불러와 다시 골라 주세요.';
+  if(s===429)return '무료 한도나 크레딧을 다 썼어요. 잠시 뒤에 하거나 다른 AI로 바꿔 보세요.';
+  return '오류 '+s+'번이 났어요.'}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const norm=s=>s.toLowerCase().replace(/[\s.,!?~]/g,'');
+
+function setState(s,msg){state=s;document.body.dataset.s=s;if(s==='idle'||s==='off')document.body.dataset.v='eyes';
+  $('status').textContent=msg??({idle:`"${cfg.name}" 하고 불러요`,listen:english?'Listening...':'듣고 있어요',think:'생각하고 있어요',speak:'누르면 멈춰요',off:''}[s]||'')}
+
+/* 한 번 듣기: onText가 true를 돌려주면 즉시 종료 */
+function listen({ms,onText}){return new Promise(done=>{
+  const r=new SR();rec=r;r.lang=english?'en-US':'ko-KR';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;
+  let text='',err='',ended=false,timer=ms&&setTimeout(()=>{try{r.stop()}catch{}},ms);
+  const end=()=>{if(ended)return;ended=true;clearTimeout(timer);clearTimeout(guard);if(rec===r)rec=null;if(text||(err&&err!=='no-speech'))tr('듣기: '+(text?'"'+text.trim()+'"':'')+(err?' 오류 '+err:''));done({text:text.trim(),err})};
+  const guard=setTimeout(()=>{try{r.abort()}catch{};end()},60000);
+  r.onresult=e=>{clearTimeout(timer);let f='',i='';
+    for(const x of e.results){if(x.isFinal){const t=x[0].transcript;f=t.startsWith(f)?t:f+t}else i=x[0].transcript}
+    text=i.startsWith(f)?i:f+i;onText&&onText(text)};
+  r.onspeechstart=()=>clearTimeout(timer);
+  r.onerror=e=>{err=e.error};r.onend=end;
+  try{r.start()}catch(e){err='start';end()}
+})}
+const T=[];function tr(m){T.unshift(new Date().toLocaleTimeString('ko-KR')+'  '+m);T.length=Math.min(T.length,40);$('trace').textContent=T.join('\n')}
+const CITY={서울:[37.57,126.98],부산:[35.18,129.08],대구:[35.87,128.6],인천:[37.46,126.71],광주:[35.16,126.85],대전:[36.35,127.38],울산:[35.54,129.31],세종:[36.48,127.29],수원:[37.26,127.03],춘천:[37.88,127.73],원주:[37.34,127.92],강릉:[37.75,128.88],속초:[38.21,128.59],홍천:[37.69,127.88],철원:[38.15,127.31],화천:[38.11,127.71],인제:[38.07,128.17],가평:[37.83,127.51],남양주:[37.64,127.22],청주:[36.64,127.49],천안:[36.82,127.11],전주:[35.82,127.15],목포:[34.81,126.39],여수:[34.76,127.66],포항:[36.02,129.34],창원:[35.23,128.68],제주:[33.5,126.53]};
+const SKY=c=>c===0?'맑음':c<=2?'구름 조금':c===3?'흐림':c<=48?'안개':c<=57?'이슬비':c<=67?'비':c<=77?'눈':c<=82?'소나기':c<=86?'소낙눈':'천둥번개';
+/* 날씨를 물으면 실제 값을 받아 와서 AI에게 건네줌 */
+async function live(q){
+  if(!/날씨|기온|온도|우산|미세먼지|비\s?(와|올|오)|눈\s?(와|올|오)|추워|추울|더워|더울|weather/i.test(q))return '';
+  const city=Object.keys(CITY).find(c=>q.includes(c))||cfg.city||'서울',ac=new AbortController(),t=setTimeout(()=>ac.abort(),8000);
+  const get=async u=>{const r=await fetch(u,{signal:ac.signal});if(!r.ok)throw Error(r.status);return r.json()};
+  try{let p=CITY[city];
+    if(!p){const g=(await get('https://geocoding-api.open-meteo.com/v1/search?count=1&language=ko&name='+encodeURIComponent(city))).results?.[0];if(!g)throw Error('지역 없음');p=[g.latitude,g.longitude]}
+    const at=`latitude=${p[0]}&longitude=${p[1]}&timezone=Asia%2FSeoul`;
+    const [w,a]=await Promise.all([get('https://api.open-meteo.com/v1/forecast?'+at+'&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&wind_speed_unit=ms&forecast_days=7'),
+      get('https://air-quality-api.open-meteo.com/v1/air-quality?'+at+'&current=pm10,pm2_5').catch(()=>null)]);
+    const c=w.current,d=w.daily;tr('날씨 받음: '+city+' '+c.temperature_2m+'도');
+    return `\n[방금 받은 ${city} 날씨 자료. 이 값만 사용하고 어느 지역인지 말한다]\n현재 ${c.temperature_2m}도, 체감 ${c.apparent_temperature}도, ${SKY(c.weather_code)}, 바람 초속 ${c.wind_speed_10m}미터${a?.current?`, 미세먼지 ${a.current.pm10}, 초미세먼지 ${a.current.pm2_5} 마이크로그램`:''}\n`+d.time.map((x,i)=>`${x}: ${SKY(d.weather_code[i])}, 최저 ${d.temperature_2m_min[i]}도, 최고 ${d.temperature_2m_max[i]}도, 강수확률 ${d.precipitation_probability_max[i]}%`).join('\n')}
+  catch(e){tr('날씨 받기 실패: '+e.message);return '\n[날씨 자료를 받지 못했다. 지금은 날씨를 확인할 수 없다고만 말한다]'}
+  finally{clearTimeout(t)}}
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function hear(total,my,onText){const end=Date.now()+total;let err='';
+  await pause(350);
+  while(my===token&&Date.now()<end){
+    const r=await listen({ms:Math.max(2000,end-Date.now()),onText});
+    if(my!==token)return {text:'',err};
+    if(r.text&&!/^(네|yes)$/.test(norm(r.text)))return r;
+    err=r.err||err;if(/not-allowed/.test(r.err))break;
+    await pause(400)}
+  return {text:'',err}}
+
+/* 이름을 찾고, 이름 뒤에 이어진 말을 돌려줌. 없으면 null */
+function afterWake(text){const n=norm(cfg.name);let acc='',map=[];
+  [...text].forEach((c,i)=>{const k=norm(c);for(const x of k){acc+=x;map.push(i)}});
+  const p=acc.lastIndexOf(n);if(p<0)return null;
+  return text.slice(map[p+n.length-1]+1).replace(/^(야|아)(?=\s|[,.!?]|$)/,'').replace(/^[\s,.!?~]+/,'').trim()}
+
+async function loop(){const my=++token;let bad=0;
+  while(running&&my===token){
+    setState('idle');
+    const r=await listen({});
+    if(my!==token||!running)return;
+    if(r.err==='not-allowed'||r.err==='service-not-allowed'){running=false;setState('off','마이크가 막혀 있어요');if(await micOk()){$('micWhy').textContent='마이크는 허용됐지만 음성 인식이 막혔어요. 폰 설정에서 Google 앱의 마이크 권한도 허용해 주세요. ('+r.err+')';$('micBox').hidden=false}return}
+    bad=['network','audio-capture','start'].includes(r.err)?bad+1:0;
+    if(bad>2)$('status').textContent='음성 인식 연결을 다시 시도하고 있어요';
+    const q=afterWake(r.text);
+    if(q!==null){await converse(q,my);if(my!==token)return}
+    await pause(bad?Math.min(10000,1000*bad):250);
+  }}
+
+async function converse(q,my){
+  let first=!q;
+  while(running&&my===token){
+    if(!q){
+      if(first)try{navigator.vibrate?.(60)}catch{}
+      setState('listen',first?'네! 지금 말하세요':'더 물어볼 게 있나요?');
+      const r=await hear(first?15000:10000,my,t=>$('status').textContent=t);
+      if(my!==token)return;q=r.text;
+      if(!q){if(first){setState('speak',`질문을 못 들었어요${r.err?' ('+r.err+')':''}`);await say(['질문을 못 들었어요. 다시 불러 주세요.'],my)}return}
+    }
+    first=false;$('q').textContent=q;
+    if(/^(그만|됐어|고마워|잘가|stop|bye)$/.test(norm(q)))return;
+    await answer(q,my);if(my!==token)return;q='';
+  }}
+
+const day=()=>new Date().toLocaleDateString('sv');
+function rules(){return `너는 성인 사용자 한 명이 쓰는 한국어 음성 비서 "${cfg.name}"이다. 지금은 ${new Date().toLocaleString('ko-KR',{dateStyle:'full',timeStyle:'short'})}이다.
+- 답은 소리로 읽히고 화면에 크게 표시된다. 결론부터 2~5문장으로 짧게, 존댓말로 답한다. 자세히 알려 달라고 하면 더 길게 답한다. 마크다운, 목록 기호, 이모지, 링크는 쓰지 않는다.
+- 영어를 물으면 표현과 뜻, 짧은 예문을 알려준다. 사용자가 영어로 말하면 영어로 답한다.
+- 너는 인터넷 검색을 못 한다. 날씨, 뉴스, 주가, 경기 결과처럼 지금 확인해야 하는 정보는 아래에 자료가 붙어 있을 때만 말하고, 없으면 확인할 수 없다고 말한다. 숫자를 절대 지어내지 않는다. 모르면 모른다고 말한다. 음성 인식 오류로 보이면 다시 물어본다.
+${cfg.rule?'사용자가 추가한 규칙: '+cfg.rule:''}`}
+
+async function answer(q,my){
+  setState('think');tr('질문 보냄: '+q);document.body.dataset.v='eyes';$('a').textContent='';
+  let used=store.get('used',{d:'',n:0});if(used.d!==day())used={d:day(),n:0};
+  let out,ok=false;
+  if(!ready(cfg))out=cfg.ai==='pc'?'설정에서 모델을 골라 주세요.':'설정에서 API 키를 넣어 주세요.';
+  else if(used.n>=cfg.max)out='오늘 질문할 수 있는 횟수를 다 썼어요. 설정에서 늘릴 수 있어요.';
+  else try{
+    store.set('used',{d:used.d,n:used.n+1});
+    const info=await live(q);if(my!==token)return;
+    ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),cfg.ai==='pc'?120000:40000);
+    try{out=(await ask(cfg,rules()+info,[...history,{role:'user',content:q}],ctl.signal)).replace(/[*#`_]/g,'').trim()}finally{clearTimeout(t)}
+    ok=!!out;if(!ok)out='답을 받지 못했어요. 다르게 물어봐 주세요.'
+  }catch(e){out=why(e)}
+  if(ok){history.push({role:'user',content:q},{role:'assistant',content:out});history=history.slice(-10)}
+  tr((ok?'답 받음: ':'답 실패: ')+out.slice(0,120));
+  const log=store.get('log',[]);log.unshift({t:Date.now(),q,a:out});store.set('log',log.slice(0,200));
+  if(my!==token)return;
+  const parts=out.match(/[^.!?。\n]+(?:[.!?。]+["'”’)]*|\n|$)\s*/g)||[out];
+  $('a').replaceChildren(...parts.map(p=>{const s=document.createElement('span');s.textContent=p;return s}));$('a').scrollTop=0;
+  setState('speak');document.body.dataset.v=cfg.text||!running?'text':'eyes';$('a').classList.add('reading');
+  await say(parts,my,i=>{[...$('a').children].forEach((s,j)=>s.classList.toggle('on',i===j));$('a').children[i].scrollIntoView({block:'nearest',behavior:'smooth'})});
+  $('a').classList.remove('reading');
+}
+
+/* 한국어와 영어를 나눠 각각의 목소리로 읽기 */
+function split(s){const out=[];for(const m of s.matchAll(/[A-Za-z][A-Za-z0-9\s,.'’!?-]*|[^A-Za-z]+/g)){if(/[A-Za-z0-9가-힣]/.test(m[0]))out.push([m[0],/[A-Za-z]/.test(m[0])?'en-US':'ko-KR'])}return out}
+async function say(parts,my,mark){
+  if(!window.speechSynthesis){tr('이 브라우저는 소리 읽기가 안 돼요');return}
+  for(let i=0;i<parts.length;i++){mark&&mark(i);
+    for(const [t,l] of split(parts[i])){if(my!==token)return;
+      await new Promise(done=>{const u=new SpeechSynthesisUtterance(t);u.lang=l;u.rate=l==='en-US'?.9:1;
+        const v=speechSynthesis.getVoices().find(v=>v.lang.replace('_','-')===l);if(v)u.voice=v;
+        const t0=Date.now();let on=false;const fin=()=>{clearInterval(p);clearTimeout(g);done()};
+        const g=setTimeout(fin,3000+t.length*350),p=setInterval(()=>{if(speechSynthesis.speaking)on=true;else if(on||Date.now()-t0>2500)fin()},150);u.onend=fin;u.onerror=e=>{if(!/interrupted|canceled/.test(e.error))tr('소리 오류 '+e.error);fin()};window._u=u;speechSynthesis.speak(u)})}}}
+
+function stopAll(){token++;ctl?.abort();window.speechSynthesis?.cancel();if(rec){const r=rec;rec=null;try{r.abort()}catch{}}$('a').classList.remove('reading')}
+/* 마이크를 먼저 직접 요청해 허용 창을 띄우고, 막혀 있으면 이유와 해결법을 보여줌 */
+async function micOk(){
+  let why='';const app=/; wv\)|KAKAOTALK|NAVER|Instagram|FBAN|FBAV/i.test(navigator.userAgent);
+  if(!isSecureContext||!/^https?:$/.test(location.protocol))why='받은 파일을 바로 열면 마이크를 쓸 수 없어요. 깃허브 https 주소로 여세요.';
+  else if(window.top!==window)why='미리보기 화면 안에서는 마이크를 쓸 수 없어요. 크롬에서 주소로 직접 여세요.';
+  else if(!navigator.mediaDevices)why='이 브라우저에서는 마이크를 쓸 수 없어요. 크롬에서 여세요.';
+  else try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());await pause(300);tr('마이크 허용됨');return true}
+  catch(e){why=e.name==='NotFoundError'?'마이크를 찾지 못했어요.':e.name==='NotReadableError'?'다른 앱이 마이크를 쓰고 있어요. 통화나 녹음 앱, Claude 음성 대화를 끄세요.':'이 페이지에 마이크가 허용되지 않았어요.';why+=' ('+e.name+')'}
+  if(app)why+=' 지금 다른 앱 안의 브라우저로 열려 있어요. 메뉴에서 "Chrome으로 열기"를 누르세요.';
+  tr('마이크 막힘: '+why+' / '+location.protocol+'//'+location.host);$('micWhy').textContent=why;$('micBox').hidden=false;document.exitFullscreen?.().catch(()=>{});return false}
+$('micRe').onclick=()=>location.reload();
+$('micX').onclick=()=>{$('micBox').hidden=true;running=false;setState('off','마이크 없이 쓰는 중. 글자·점검을 누르세요')};
+async function keepAwake(){try{wake=await navigator.wakeLock.request('screen')}catch{}}
+async function begin(){
+  if(!SR){$('startMsg').textContent='이 브라우저는 음성 인식이 안 돼요. 크롬에서 열어 주세요.';return}
+  $('start').hidden=true;
+  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch{}
+  keepAwake();stopAll();if(await micOk()){running=true;loop()}}
+
+let after=null;$('go').onclick=()=>{if(!cfg.pin||!ready(cfg)){openSet();return}after=begin;openLock()};
+$('face').onclick=async()=>{
+  const s=state;stopAll();if(!running&&!await micOk())return;running=true;await pause(300);
+  if(s==='idle'||s==='off'){const my=++token;await converse('',my);if(my===token)loop()}else loop()};
+$('lang').onclick=async()=>{english=!english;$('lang').setAttribute('aria-pressed',english);
+  if(!running)return;stopAll();await pause(300);const my=++token;await converse('',my);
+  if(my===token){english=false;$('lang').setAttribute('aria-pressed',false);loop()}};
+document.addEventListener('visibilitychange',()=>{if(!running)return;stopAll();if(!document.hidden){keepAwake();loop()}});
+
+function openLock(){$('pinIn').value='';$('pinMsg').textContent='';$('lock').hidden=false;$('pinIn').focus()}
+function openSet(){stopAll();setState('off');after=showSet;cfg.pin?openLock():showSet()}
+function showSet(){$('lock').hidden=true;$('set').hidden=false;
+  $('fName').value=cfg.name;draft={...cfg,keys:{...cfg.keys},models:{...cfg.models}};$('fAi').value=cfg.ai;$('fUrl').value=cfg.url;showAi();$('fPin').value=cfg.pin;$('fMax').value=cfg.max;$('fText').checked=!!cfg.text;$('fCity').value=cfg.city||'';$('fRule').value=cfg.rule;drawLog()}
+let draft=cfg;
+$('fAi').replaceChildren(...Object.entries(AI).map(([k,v])=>new Option(v.n,k)));
+const opts=l=>$('models').replaceChildren(...l.map(m=>new Option(m,m)));
+function showAi(){const a=AI[draft.ai];$('aiInfo').textContent=a.i;$('fKey').value=draft.keys[draft.ai]||'';$('fModel').value=draft.models[draft.ai]||a.m;opts(a.l);$('keyRow').hidden=draft.ai==='pc';$('urlRow').hidden=draft.ai!=='pc';$('testMsg').textContent=''}
+function keep(){draft.keys[draft.ai]=$('fKey').value.replace(/[^A-Za-z0-9._-]/g,'');draft.models[draft.ai]=$('fModel').value.trim();draft.url=$('fUrl').value.trim()||'http://localhost:11434'}
+$('fAi').onchange=()=>{keep();draft.ai=$('fAi').value;showAi()};
+async function tryIt(f){keep();$('testMsg').textContent='확인하고 있어요';const c=new AbortController(),t=setTimeout(()=>c.abort(),60000);
+  try{$('testMsg').textContent=await f(c.signal)}catch(e){const old=cfg;cfg=draft;$('testMsg').textContent='실패: '+why(e)+(e.message&&e.status?' ('+String(e.message).slice(0,300)+')':'');cfg=old}finally{clearTimeout(t)}}
+$('test').onclick=()=>tryIt(async s=>{const r=await ask(draft,'한 문장으로 짧게 답한다.',[{role:'user',content:'안녕'}],s);if(r&&draft.used)$('fModel').value=draft.used;return r?'성공! ('+draft.used+') 답: '+r.slice(0,80)+' 이제 아래 저장을 누르세요.':'연결됐지만 답이 비어 있어요.'});
+$('load').onclick=()=>tryIt(async()=>{const l=await listModels(draft);opts(l);$('fModel').value='';return l.length+'개를 찾았어요. 모델 칸을 눌러 고르세요.'});
+function drawLog(){const l=store.get('log',[]);$('log').replaceChildren(...l.map(x=>{const d=document.createElement('div'),s=document.createElement('small'),b=document.createElement('b'),p=document.createElement('p');
+  s.textContent=new Date(x.t).toLocaleString('ko-KR');b.textContent=x.q;b.style.display='block';p.textContent=x.a;d.append(s,b,p);return d}));if(!l.length)$('log').textContent='아직 기록이 없어요.'}
+function closeSet(){$('set').hidden=$('lock').hidden=true;intro();if(running)loop()}
+$('gear').onclick=$('goSet').onclick=openSet;$('lockX').onclick=$('setX').onclick=closeSet;
+$('lockForm').onsubmit=e=>{e.preventDefault();if($('pinIn').value===cfg.pin){$('lock').hidden=true;after()}else $('pinMsg').textContent='비밀번호가 달라요.'};
+$('setForm').onsubmit=e=>{e.preventDefault();keep();cfg={name:$('fName').value.trim()||'자비스',ai:draft.ai,keys:draft.keys,models:draft.models,url:draft.url,pin:$('fPin').value,max:+$('fMax').value,text:$('fText').checked,city:$('fCity').value.trim(),rule:$('fRule').value.trim()};store.set('cfg',cfg);history=[];closeSet()};
+$('logDel').onclick=()=>{if(confirm('대화 기록을 모두 지울까요?')){store.set('log',[]);drawLog()}};
+$('chk').onclick=()=>{stopAll();setState('off');$('chkMsg').textContent='';$('chkBox').hidden=false};
+$('chkX').onclick=()=>{stopAll();$('chkBox').hidden=true;if(running)loop()};
+$('chkForm').onsubmit=async e=>{e.preventDefault();const q=$('typed').value.trim();if(!q)return;$('typed').value='';$('typed').blur();$('chkBox').hidden=true;stopAll();const my=++token;
+  if(running){await converse(q,my);if(my===token)loop()}else{$('q').textContent=q;await answer(q,my);if(my===token){state='off';document.body.dataset.s='off';$('status').textContent='글자·점검을 눌러 또 물어보세요'}}};
+$('sound').onclick=async()=>{stopAll();const my=++token,t=Date.now();$('chkMsg').textContent='"안녕하세요"가 들려야 해요';await say(['안녕하세요. 소리 시험이에요.'],my);if(my===token)tr('소리 시험 끝 ('+((Date.now()-t)/1000).toFixed(1)+'초)')};
+$('mic').onclick=async()=>{stopAll();$('chkMsg').textContent='마이크를 확인하고 있어요';if(!await micOk()){$('chkMsg').textContent='마이크가 막혀 있어요';$('chkBox').hidden=true;return}const my=++token;$('chkMsg').textContent='지금 아무 말이나 하세요';
+  const r=await listen({ms:8000,onText:t=>$('chkMsg').textContent='들은 말: '+t});if(my===token)$('chkMsg').textContent=r.text?'마이크 정상. 들은 말: '+r.text:'못 들었어요'+(r.err?' ('+r.err+')':'')};
+function intro(){$('startMsg').textContent=ready(cfg)&&cfg.pin?`시작한 뒤 "${cfg.name}" 하고 부르거나 얼굴을 누르고 물어보세요.`:'먼저 설정에서 AI를 고르고 키와 비밀번호를 넣어 주세요.'}
+const tick=()=>$('clock').textContent=new Date().toLocaleString('ko-KR',{month:'long',day:'numeric',weekday:'short',hour:'numeric',minute:'2-digit'});
+tick();setInterval(tick,5000);intro();
+</script>
+</body>
+</html>
