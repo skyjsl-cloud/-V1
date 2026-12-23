@@ -20,6 +20,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import android.view.View
 import android.view.WindowManager
 import android.webkit.GeolocationPermissions
@@ -51,15 +52,7 @@ class MainActivity : Activity() {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         audio = getSystemService(AudioManager::class.java)
-        tts = TextToSpeech(this) { ttsReady = it == TextToSpeech.SUCCESS }
-        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String) = js("__tts", id, "start")
-            override fun onDone(id: String) = js("__tts", id, "end")
-            override fun onStop(id: String, interrupted: Boolean) = js("__tts", id, "end")
-            @Deprecated("Deprecated in Java")
-            override fun onError(id: String) = js("__tts", id, "error")
-            override fun onError(id: String, code: Int) = js("__tts", id, "error")
-        })
+        startTts("")
         web = WebView(this)
         setContentView(web)
         web.settings.apply {
@@ -148,6 +141,52 @@ class MainActivity : Activity() {
         Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
             .split(":").any { ComponentName.unflattenFromString(it)?.packageName == packageName }
 
+    // ---- 목소리 ----
+    private var engine = ""
+    private var voice = ""
+    private var speed = 1f
+    private var pitch = 1f
+    /** 고른 엔진이 없으면 구글 음성을, 그것도 없으면 폰의 기본 음성을 쓴다 */
+    private fun startTts(want: String) {
+        val pick = want.ifEmpty { GOOGLE_TTS }
+        tts?.shutdown()
+        ttsReady = false
+        engine = want
+        val use = if (installed(pick)) pick else null
+        var made: TextToSpeech? = null
+        made = TextToSpeech(this, { ok ->
+            main.post {
+                if (made === tts) {
+                    ttsReady = ok == TextToSpeech.SUCCESS
+                    if (!ttsReady && use != null) startFallback() else js("__voice")
+                }
+            }
+        }, use)
+        tts = made
+        made.setOnUtteranceProgressListener(speechEvents)
+    }
+    private fun startFallback() {
+        tts?.shutdown()
+        var made: TextToSpeech? = null
+        made = TextToSpeech(this) { ok -> main.post { if (made === tts) { ttsReady = ok == TextToSpeech.SUCCESS; js("__voice") } } }
+        tts = made
+        made.setOnUtteranceProgressListener(speechEvents)
+    }
+    private fun installed(pkg: String) =
+        packageManager.queryIntentServices(Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0).any { it.serviceInfo.packageName == pkg }
+    private fun koreanVoices(): List<Voice> = try {
+        tts?.voices.orEmpty().filter { it.locale.language.let { l -> l == "ko" || l == "kor" } && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+            .sortedWith(compareBy({ it.isNetworkConnectionRequired }, { -it.quality }, { it.name }))
+    } catch (e: Exception) { emptyList() }
+    private val speechEvents = object : UtteranceProgressListener() {
+            override fun onStart(id: String) = js("__tts", id, "start")
+            override fun onDone(id: String) = js("__tts", id, "end")
+            override fun onStop(id: String, interrupted: Boolean) = js("__tts", id, "end")
+            @Deprecated("Deprecated in Java")
+            override fun onError(id: String) = js("__tts", id, "error")
+            override fun onError(id: String, code: Int) = js("__tts", id, "error")
+        }
+
     // ---- 듣기 시작할 때 나는 '띵' 소리 줄이기 ----
     private val unmuteLater = Runnable { unmute() }
     private fun mute() {
@@ -222,10 +261,30 @@ class MainActivity : Activity() {
                 unmute()
                 val t = tts
                 if (t == null || !ttsReady || shown == null) { js("__tts", id, "error"); return@post }
-                t.setLanguage(Locale.forLanguageTag(lang))
-                t.setSpeechRate(rate)
+                val v = if (voice.isNotEmpty() && lang.startsWith("ko")) koreanVoices().find { it.name == voice } else null
+                if (v == null || t.setVoice(v) != TextToSpeech.SUCCESS) t.setLanguage(Locale.forLanguageTag(lang))
+                t.setSpeechRate(rate * speed)
+                t.setPitch(pitch)
                 if (t.speak(text, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) js("__tts", id, "error")
             }
+        }
+        @JavascriptInterface fun setVoice(e: String, v: String, r: Float, p: Float) {
+            main.post {
+                voice = v
+                speed = r.coerceIn(0.5f, 2f)
+                pitch = p.coerceIn(0.5f, 2f)
+                if (e != engine) startTts(e) else js("__voice")
+            }
+        }
+        @JavascriptInterface fun voiceInfo(): String {
+            val t = tts
+            val engines = JSONArray()
+            val voices = JSONArray()
+            if (t != null && ttsReady) {
+                t.engines.forEach { engines.put(JSONObject().put("id", it.name).put("name", it.label)) }
+                koreanVoices().forEach { voices.put(JSONObject().put("name", it.name).put("net", it.isNetworkConnectionRequired)) }
+            }
+            return JSONObject().put("ready", ttsReady).put("engines", engines).put("voices", voices).toString()
         }
         @JavascriptInterface fun hush() { main.post { tts?.stop() } }
 
@@ -240,6 +299,10 @@ class MainActivity : Activity() {
             .put("phone", has(Manifest.permission.READ_CONTACTS) && has(Manifest.permission.CALL_PHONE))
             .put("note", noteAllowed()).toString()
 
+        @JavascriptInterface fun version(): Long = packageManager.getPackageInfo(packageName, 0).let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else 1L }
+        @JavascriptInterface fun openUpdate() { main.post {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/skyjsl-cloud/-V1/releases/latest"))) } catch (_: android.content.ActivityNotFoundException) {}
+        } }
         @JavascriptInterface fun appSettings() { main.post {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
         } }
@@ -283,6 +346,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val GOOGLE_TTS = "com.google.android.tts"
         const val HOST = "appassets.androidplatform.net"
         /** 화면에 보일 때만 값이 있다 */
         @Volatile var shown: MainActivity? = null

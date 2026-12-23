@@ -91,10 +91,13 @@ let inbox=[],reading=false;
 const noteText=n=>n.secret?`${n.app}가 왔어요. 인증번호나 금융 내용이라 읽지 않을게요.`
   :(cfg.note==='who'||!n.text)?`${n.who||'누군가'}님이 보낸 ${n.app}이 있어요.`
   :`${n.app}, ${n.who||'보낸 사람 없음'}. ${n.text.replace(/https?:\/\/\S+/g,'링크').replace(/\s+/g,' ').slice(0,150)}${n.text.length>150?' 뒤는 생략할게요.':''}`;
-window.__note=n=>{if((cfg.note||'full')==='off')return;inbox.push(n);if(inbox.length>10)inbox.shift()};
+/* 조용한 시간 (기본 밤 10시 ~ 아침 7시). 이때 온 알림은 모아 두지도 않음 */
+const night=(h=new Date().getHours())=>{const a=cfg.nFrom??22,b=cfg.nTo??7;return a===b?false:a<b?h>=a&&h<b:h>=a||h<b};
+window.__note=n=>{if((cfg.note||'full')==='off'||night())return;inbox.push(n);if(inbox.length>10)inbox.shift()};
 const coverOpen=()=>[...document.querySelectorAll('.cover')].some(c=>!c.hidden);
 /* 대화 중에는 기다렸다가, 쉬고 있을 때만 읽고 원래 화면으로 돌아감 */
 setInterval(async()=>{
+  if(inbox.length&&night())inbox=[];
   if(reading||!inbox.length||!running||state!=='idle'||coverOpen()||document.hidden||Native.inCall())return;
   reading=true;const z=document.body.dataset.z||'',list=inbox.splice(0);
   try{stopAll();const my=token;await pause(300);
@@ -117,9 +120,37 @@ async function appCmd(q,my){
     return true}
   return false}
 
+/* ---------- 목소리 ---------- */
+const VOICE={engine:'',name:'',rate:1,pitch:1};
+let vNow={...VOICE}; /* 설정 화면에서 고르는 중인 값 */
+const useVoice=v=>Native.setVoice(v.engine,v.name,v.rate,v.pitch);
+function voiceForm(){return {engine:$('vEng').value,name:$('vName').value,rate:+$('vRate').value,pitch:+$('vPitch').value}}
+function drawVoice(){const i=JSON.parse(Native.voiceInfo());
+  $('vEng').replaceChildren(new Option('자동 (구글 음성 먼저)',''),...i.engines.map(e=>new Option(e.name,e.id)));$('vEng').value=vNow.engine;if($('vEng').selectedIndex<0)$('vEng').value='';
+  $('vName').replaceChildren(new Option('기본 목소리',''),...i.voices.map((v,n)=>new Option('목소리 '+(n+1)+(v.net?' (인터넷 필요)':''),v.name)));$('vName').value=vNow.name;if($('vName').selectedIndex<0)$('vName').value='';
+  $('vRate').value=vNow.rate;$('vPitch').value=vNow.pitch;$('vRateT').textContent=vNow.rate.toFixed(2)+'배';$('vPitchT').textContent=vNow.pitch.toFixed(2)}
+function fillVoice(v){vNow={...VOICE,...v};$('vMsg').textContent='마음에 들면 아래 저장을 누르세요.';drawVoice()}
+window.__voice=drawVoice;
+async function trial(){useVoice(vNow);drawVoice();speechSynthesis.cancel();await say(['안녕하세요. 이 목소리로 말할게요. Nice to meet you.'],token)}
+$('vEng').onchange=()=>{vNow={...voiceForm(),name:''};useVoice(vNow);$('vMsg').textContent='음성 엔진을 바꿨어요. 들어보기를 눌러 보세요.'};
+for(const k of ['vName','vRate','vPitch'])$(k).onchange=()=>{vNow=voiceForm();trial()};
+$('vTest').onclick=trial;
+$('vReset').onclick=()=>{vNow={...VOICE};useVoice(vNow);drawVoice()};
+/* 저장하거나 닫으면 저장된 목소리로 */
+{const old=closeSet;closeSet=()=>{speechSynthesis.cancel();useVoice({...VOICE,...cfg.voice});old()};$('lockX').onclick=$('setX').onclick=()=>closeSet()}
+useVoice({...VOICE,...cfg.voice});
+
 /* ---------- 설정 화면 ---------- */
 function showPerm(){const s=has();$('permMsg').textContent=`마이크 ${s.mic?'허용됨':'꺼짐'} · 연락처와 전화 ${s.phone?'허용됨':'꺼짐'} · 알림 접근 ${s.note?'켜짐':'꺼짐'}`}
 $('pPhone').onclick=async()=>{const ok=await askPerm('phone');showPerm();if(!ok)Native.appSettings()};
 $('pNote').onclick=()=>Native.noteSettings();
 $('pApp').onclick=()=>Native.appSettings();
 window.__resume=showPerm;showPerm();
+
+/* 새 버전이 나왔는지 확인 (설정 화면을 열 때) */
+async function checkUpdate(){const v=Native.version();$('verMsg').textContent='지금 버전 1.'+v;
+  try{const r=await fetch('https://api.github.com/repos/skyjsl-cloud/-V1/releases/latest');if(!r.ok)return;
+    const n=+((await r.json()).tag_name||'').replace('app-v','');if(!n)return;
+    $('verMsg').textContent=n>v?`새 버전 1.${n}이 있어요. 지금은 1.${v}이에요. 지우지 말고 덮어서 설치하면 설정이 남아요.`:`최신 버전이에요 (1.${v})`;$('verGo').hidden=n<=v}catch{}}
+$('verGo').onclick=()=>Native.openUpdate();
+{const old=showSet;showSet=()=>{old();checkUpdate()}}

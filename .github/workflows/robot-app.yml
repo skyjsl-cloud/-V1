@@ -5,7 +5,7 @@ on:
     paths: ["robot-app/**", ".github/workflows/robot-app.yml"]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -29,3 +29,8 @@ jobs:
         with:
           name: svcair
           path: robot-app/svcair.apk
+      # 항상 같은 주소로 최신 APK를 받을 수 있게 릴리스로 올림
+      - run: |
+          gh release create "app-v${GITHUB_RUN_NUMBER}" svcair.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "svcair 1.${GITHUB_RUN_NUMBER}" --notes "$(git log -1 --format=%s) / 지우지 말고 덮어서 설치하면 설정이 그대로 남아요."
+        env:
+          GH_TOKEN: ${{ github.token }}

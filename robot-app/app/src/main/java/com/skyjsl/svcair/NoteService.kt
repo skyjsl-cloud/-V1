@@ -1,6 +1,7 @@
 package com.skyjsl.svcair
 
 import android.app.Notification
+import android.app.NotificationManager
 import android.content.Context
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
@@ -17,6 +18,7 @@ class NoteService : NotificationListenerService() {
     override fun onDestroy() { live = null; super.onDestroy() }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (quiet(sbn)) return
         val o = parse(this, sbn) ?: return
         // 카톡은 같은 알림을 여러 번 다시 띄우므로 같은 내용은 한 번만
         if (!seen.add(o.toString() + sbn.notification.`when`)) return
@@ -27,8 +29,15 @@ class NoteService : NotificationListenerService() {
     fun active(): JSONArray {
         val a = JSONArray()
         val list = try { activeNotifications } catch (e: Exception) { null } ?: return a
-        list.sortedByDescending { it.postTime }.mapNotNull { parse(this, it) }.take(5).forEach { a.put(it) }
+        list.filterNot(::quiet).sortedByDescending { it.postTime }.mapNotNull { parse(this, it) }.take(5).forEach { a.put(it) }
         return a
+    }
+
+    /** 알림을 끈 대화방처럼 소리 없이 오는 알림, 방해 금지로 막힌 알림은 읽지 않는다 */
+    private fun quiet(sbn: StatusBarNotification): Boolean {
+        val r = Ranking()
+        if (currentRanking?.getRanking(sbn.key, r) != true) return false
+        return r.importance < NotificationManager.IMPORTANCE_DEFAULT || !r.matchesInterruptionFilter()
     }
 
     companion object {
