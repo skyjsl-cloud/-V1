@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">비서</string>
-    <string name="note_label">비서 (문자·카톡 읽기)</string>
+    <string name="app_name">svcair</string>
+    <string name="note_label">svcair (문자·카톡 읽기)</string>
     <color name="ic_bg">#BFE6F2</color>
 </resources>

@@ -3,10 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
-    namespace = "com.skyjsl.robot"
+    namespace = "com.skyjsl.svcair"
     compileSdk = 34
     defaultConfig {
-        applicationId = "com.skyjsl.robot"
+        applicationId = "com.skyjsl.svcair"
         minSdk = 26
         targetSdk = 34
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
