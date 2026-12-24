@@ -353,6 +353,7 @@ class MainActivity : Activity() {
         } }
         @JavascriptInterface fun notes(): String = (NoteService.live?.active() ?: JSONArray()).toString()
 
+        @JavascriptInterface fun canCall(): Boolean = packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
         @JavascriptInterface fun inCall(): Boolean = audio.mode != AudioManager.MODE_NORMAL
 
         @JavascriptInterface fun contacts(): String {

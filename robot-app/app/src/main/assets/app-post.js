@@ -58,6 +58,7 @@ function readPick(t,rows){const n=norm(t);
 
 const tellApp=async(t,my)=>{setState('speak');await say([t],my);return my===token};
 async function callFlow(c,my){
+  if(!Native.canCall())return void await tellApp('이 기기로는 전화를 걸 수 없어요. 휴대폰에서 말해 주세요.',my);
   if(!c.who&&!c.num){if(!await tellApp('누구에게 걸까요?',my))return;setState('listen','누구에게 걸까요?');
     const r=await hear(12000,my,t=>$('status').textContent=t);if(my!==token)return;
     if(!r.text||/취소|그만|아니/.test(r.text))return void await tellApp('전화를 취소할게요.',my);
