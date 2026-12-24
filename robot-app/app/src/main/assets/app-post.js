@@ -165,13 +165,17 @@ async function musicFlow(x,my){
     const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&regionCode=KR&q='+encodeURIComponent(x)+'&key='+encodeURIComponent(cfg.yt),{signal:c.signal});clearTimeout(k);
     const d=await r.json(),v=d.items?.[0]?.id?.videoId;if(v&&/^[\w-]{11}$/.test(v)){url='https://www.youtube.com/watch?v='+v;hit=v}else tr('유튜브 검색 실패 '+r.status+' '+(d.error?.message||'결과 없음').slice(0,120))}catch(e){tr('유튜브 검색 실패 '+e.message)}
   if(my!==token)return;if(!await tellApp(hit?`${x}, 틀어 드릴게요.`:`${x}, 유튜브에서 찾아 드릴게요.`,my))return;
-  const r=Native.openVideo(url);tr('음악: '+(r||'실패'));if(!r)await tellApp('유튜브를 열지 못했어요.',my);else await pause(1500)}
+  const r=Native.openVideo(url);tr('음악: '+(r||'실패'));if(!r)await tellApp('유튜브를 열지 못했어요.',my);else{if(cfg.back!==false)Native.comeBack();await pause(1500)}}
+/* 노래 중에 눈을 누르면 노래를 멈추고 듣고, 대화가 끝나면 이어서 튼다 */
+let resume=false;
+{const old=$('face').onclick;$('face').onclick=e=>{if((state==='idle'||state==='off')&&Native.musicOn()){Native.pauseMusic();resume=true}return old(e)};
+ const talk=converse;converse=async(q,my)=>{try{await talk(q,my)}finally{if(resume){resume=false;if(!document.hidden){Native.playMusic();await pause(1500)}}}}}
 
 /* 말로 한 명령이 앱 기능이면 처리하고 true */
 async function appCmd(q,my){
-  const c=parseCall(q);if(c){await callFlow(c,my);return true}
-  if(/^(음악|노래|유튜브|영상)(좀|을|를)?(꺼|끄|멈춰|멈추|정지|그만|중지)/.test(norm(q))){Native.pauseMusic();await tellApp('음악을 멈췄어요.',my);return true}
-  const u=parseMusic(q);if(u!==null){await musicFlow(u,my);return true}
+  const c=parseCall(q);if(c){resume=false;await callFlow(c,my);return true}
+  if(/^(음악|노래|유튜브|영상)(좀|을|를)?(꺼|끄|멈춰|멈추|정지|그만|중지)/.test(norm(q))){resume=false;Native.pauseMusic();await tellApp('음악을 멈췄어요.',my);return true}
+  const u=parseMusic(q);if(u!==null){resume=false;await musicFlow(u,my);return true}
   const p=parseMap(q);if(p&&(p.me||p.find)){await mapFlow(p,my);return true}
   const n=norm(q);
   if(/^(문자|카톡|카카오톡|메시지)?알림(좀|을)?(꺼|끄|그만)/.test(n)||/^(문자|카톡|카카오톡|알림)(좀|은|을)?읽지마/.test(n)){cfg.note='off';store.set('cfg',cfg);inbox=[];await tellApp('이제 알림을 읽지 않을게요.',my);return true}
@@ -205,9 +209,10 @@ $('vReset').onclick=()=>{vNow={...VOICE};useVoice(vNow);drawVoice()};
 useVoice({...VOICE,...cfg.voice});
 
 /* ---------- 설정 화면 ---------- */
-function showPerm(){const s=has();$('permMsg').textContent=`마이크 ${s.mic?'허용됨':'꺼짐'} · 연락처와 전화 ${s.phone?'허용됨':'꺼짐'} · 알림 접근 ${s.note?'켜짐':'꺼짐'}`}
+function showPerm(){const s=has();$('overMsg').textContent=s.over?'자동으로 돌아올 준비가 됐어요.':'아래 버튼을 눌러 svcair를 허용해야 자동으로 돌아올 수 있어요.';$('pOver').hidden=s.over;$('permMsg').textContent=`마이크 ${s.mic?'허용됨':'꺼짐'} · 연락처와 전화 ${s.phone?'허용됨':'꺼짐'} · 알림 접근 ${s.note?'켜짐':'꺼짐'}`}
 $('pPhone').onclick=async()=>{const ok=await askPerm('phone');showPerm();if(!ok)Native.appSettings()};
 $('pNote').onclick=()=>Native.noteSettings();
+$('pOver').onclick=()=>Native.overSettings();
 $('pApp').onclick=()=>Native.appSettings();
 window.__resume=showPerm;showPerm();
 

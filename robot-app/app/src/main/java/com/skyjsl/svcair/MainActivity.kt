@@ -49,6 +49,7 @@ class MainActivity : Activity() {
     private var muted = false
     private val asks = HashMap<Int, (Boolean) -> Unit>()
     private var askNo = 100
+    private val comeback by lazy { Comeback(this) }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(state: Bundle?) {
@@ -109,6 +110,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        comeback.stop()
         sr?.destroy()
         tts?.shutdown()
         web.destroy()
@@ -315,6 +317,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun state(): String = JSONObject()
             .put("mic", has(Manifest.permission.RECORD_AUDIO))
             .put("phone", has(Manifest.permission.READ_CONTACTS) && has(Manifest.permission.CALL_PHONE))
+            .put("over", comeback.allowed())
             .put("note", noteAllowed()).toString()
 
         /** 지도 앱에서 장소를 찾거나(query) 좌표에 표시한다. 연 앱의 이름을, 못 열면 빈 글자를 돌려준다 */
@@ -347,9 +350,13 @@ class MainActivity : Activity() {
             return try { startActivity(view); "other" } catch (e: Exception) { "" }
         }
         @JavascriptInterface fun musicOn(): Boolean = audio.isMusicActive
-        @JavascriptInterface fun pauseMusic() {
-            for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) audio.dispatchMediaKeyEvent(KeyEvent(a, KeyEvent.KEYCODE_MEDIA_PAUSE))
-        }
+        private fun mediaKey(code: Int) { for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) audio.dispatchMediaKeyEvent(KeyEvent(a, code)) }
+        @JavascriptInterface fun pauseMusic() = mediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        @JavascriptInterface fun playMusic() = mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY)
+        @JavascriptInterface fun comeBack() { main.post { comeback.start() } }
+        @JavascriptInterface fun overSettings() { main.post {
+            try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null))) } catch (_: android.content.ActivityNotFoundException) { appSettings() }
+        } }
 
         /** auto: 폰을 돌리는 대로, wide: 가로 고정, tall: 세로 고정 */
         @JavascriptInterface fun setTurn(mode: String) { main.post {
