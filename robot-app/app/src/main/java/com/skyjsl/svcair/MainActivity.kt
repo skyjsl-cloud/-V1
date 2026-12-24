@@ -21,6 +21,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.webkit.GeolocationPermissions
@@ -321,6 +322,17 @@ class MainActivity : Activity() {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (here) "geo:$lat,$lng?q=$lat,$lng" else "https://map.naver.com/p/search/$q")))
                 "web"
             } catch (e: Exception) { "" }
+        }
+
+        /** 유튜브 주소를 Brave로 연다. 없으면 기본 앱으로 연다 */
+        @JavascriptInterface fun openVideo(url: String): String {
+            if (shown == null || !url.startsWith("https://www.youtube.com/")) return ""
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
+            try { startActivity(Intent(view).setPackage("com.brave.browser")); return "brave" } catch (_: Exception) {}
+            return try { startActivity(view); "other" } catch (e: Exception) { "" }
+        }
+        @JavascriptInterface fun pauseMusic() {
+            for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) audio.dispatchMediaKeyEvent(KeyEvent(a, KeyEvent.KEYCODE_MEDIA_PAUSE))
         }
 
         @JavascriptInterface fun version(): Long = packageManager.getPackageInfo(packageName, 0).let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else 1L }

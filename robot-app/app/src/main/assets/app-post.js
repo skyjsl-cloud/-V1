@@ -141,9 +141,33 @@ async function mapFlow(c,my){
   if(!await tellApp(far>500?'대략적인 위치만 알 수 있어요. 지도에 보여드릴게요.':'지금 위치를 지도에 보여드릴게요.',my))return;
   const r=Native.openMap(want,'',g.coords.latitude,g.coords.longitude);tr('내 위치 지도: '+(r||'실패'));if(!r)await tellApp('지도를 열지 못했어요.',my);else await pause(1500)}
 
+/* ---------- 음악 (Brave에서 유튜브) ---------- */
+/* 틀어 달라는 말이면 찾을 말(없으면 ''), 아니면 null */
+function parseMusic(q){
+  const t=q.trim().replace(/[.!?~]+$/,'').replace(/\s+/g,' '),end='\\s?(?:줘|줄래|주세요|줘요|달라|달라고|봐|해줘|해|라)?$';let m;
+  const clean=s=>s.replace(/^(?:유튜브|유튭|브레이브|brave)\s*(?:에서|로|에)?\s*/i,'').replace(/\s*(?:을|를|좀|하나|한 곡|한곡)$/,'').trim();
+  if(m=t.match(new RegExp('^(.*?)\\s*(?:틀어|재생|플레이)'+end))){const x=clean(m[1]);
+    if(/(에어컨|에어콘|히터|티비|텔레비전|tv|선풍기|보일러|난로|물|수도|가습기|청정기)$/i.test(x))return null;return x}
+  if((m=t.match(new RegExp('^(.*?(?:노래|음악|곡|뮤직))\\s*(?:을|를|좀|하나)*\\s*(?:들려|켜|들을래|듣고 싶어)'+end))))return clean(m[1]);
+  if(m=t.match(new RegExp('^(?:유튜브|유튭)\\s*(?:에서|로|에)?\\s*(.*?)\\s*(?:을|를|좀)?\\s*(?:찾아|보여|검색|켜|열어)'+end)))return clean(m[1]);
+  return null}
+async function musicFlow(x,my){
+  if(/^(노래|음악|곡|뮤직|영상)?$/.test(x)){if(!await tellApp('어떤 노래를 틀까요?',my))return;setState('listen','어떤 노래를 틀까요?');
+    const r=await hear(12000,my,t=>$('status').textContent=t);if(my!==token)return;
+    if(!r.text||/^(취소|그만|아니|됐어)/.test(norm(r.text)))return void await tellApp('음악을 취소할게요.',my);
+    x=parseMusic(r.text)||r.text;if(/아무|알아서|추천/.test(x))x='인기 가요 모음'}
+  setState('think');let url='https://www.youtube.com/results?search_query='+encodeURIComponent(x),hit='';
+  if(cfg.yt)try{const c=new AbortController(),k=setTimeout(()=>c.abort(),8000);
+    const r=await fetch('https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=1&regionCode=KR&q='+encodeURIComponent(x)+'&key='+encodeURIComponent(cfg.yt),{signal:c.signal});clearTimeout(k);
+    const d=await r.json(),v=d.items?.[0]?.id?.videoId;if(v&&/^[\w-]{11}$/.test(v)){url='https://www.youtube.com/watch?v='+v;hit=v}else tr('유튜브 검색 실패 '+r.status+' '+(d.error?.message||'결과 없음').slice(0,120))}catch(e){tr('유튜브 검색 실패 '+e.message)}
+  if(my!==token)return;if(!await tellApp(hit?`${x}, 틀어 드릴게요.`:`${x}, 유튜브에서 찾아 드릴게요.`,my))return;
+  const r=Native.openVideo(url);tr('음악: '+(r||'실패'));if(!r)await tellApp('유튜브를 열지 못했어요.',my);else await pause(1500)}
+
 /* 말로 한 명령이 앱 기능이면 처리하고 true */
 async function appCmd(q,my){
   const c=parseCall(q);if(c){await callFlow(c,my);return true}
+  if(/^(음악|노래|유튜브|영상)(좀|을|를)?(꺼|끄|멈춰|멈추|정지|그만|중지)/.test(norm(q))){Native.pauseMusic();await tellApp('음악을 멈췄어요.',my);return true}
+  const u=parseMusic(q);if(u!==null){await musicFlow(u,my);return true}
   const p=parseMap(q);if(p&&(p.me||p.find)){await mapFlow(p,my);return true}
   const n=norm(q);
   if(/^(문자|카톡|카카오톡|메시지)?알림(좀|을)?(꺼|끄|그만)/.test(n)||/^(문자|카톡|카카오톡|알림)(좀|은|을)?읽지마/.test(n)){cfg.note='off';store.set('cfg',cfg);inbox=[];await tellApp('이제 알림을 읽지 않을게요.',my);return true}
@@ -190,3 +214,10 @@ async function checkUpdate(){const v=Native.version();$('verMsg').textContent='�
     $('verMsg').textContent=n>v?`새 버전 1.${n}이 있어요. 지금은 1.${v}이에요. 지우지 말고 덮어서 설치하면 설정이 남아요.`:`최신 버전이에요 (1.${v})`;$('verGo').hidden=n<=v}catch{}}
 $('verGo').onclick=()=>Native.openUpdate();
 {const old=showSet;showSet=()=>{old();checkUpdate()}}
+
+/* ---------- 시작 ---------- */
+/* 비밀번호는 설정에 들어갈 때만. 준비가 끝났으면 앱을 열자마자 로봇 화면으로 */
+const autoStart=()=>{if(!$('start').hidden&&ready(cfg)&&cfg.pin)begin()};
+$('go').onclick=()=>ready(cfg)&&cfg.pin?begin():openSet();
+{const old=closeSet;closeSet=()=>{old();autoStart()}}
+autoStart();
