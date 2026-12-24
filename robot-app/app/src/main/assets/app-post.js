@@ -171,12 +171,61 @@ let resume=false;
 {const old=$('face').onclick;$('face').onclick=e=>{if((state==='idle'||state==='off')&&Native.musicOn()){Native.pauseMusic();resume=true}return old(e)};
  const talk=converse;converse=async(q,my)=>{try{await talk(q,my)}finally{if(resume){resume=false;if(!document.hidden){Native.playMusic();await pause(1500)}}}}}
 
+/* ---------- 홈페이지 열기 · 인터넷 검색 ---------- */
+const SITES={네이버:'www.naver.com',다음:'www.daum.net',구글:'www.google.com',유튜브:'www.youtube.com',쿠팡:'www.coupang.com',정부24:'www.gov.kr',기상청:'www.weather.go.kr',홈택스:'www.hometax.go.kr',코레일:'www.korail.com'};
+const mySites=()=>Object.fromEntries((cfg.sites||'').split('\n').map(l=>{const i=l.indexOf('=');return i<1?null:[l.slice(0,i).trim(),l.slice(i+1).trim()]}).filter(x=>x&&x[0]&&/^(https?:\/\/)?[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(x[1])));
+/* 저장된 이름이면 그 주소, 아니면 '' */
+function siteOf(name){const k=norm(name),all={...SITES,...mySites()},n=Object.keys(all).reverse().find(x=>norm(x)===k);return n?(/^https?:/.test(all[n])?all[n]:'https://'+all[n]):''}
+/* 홈페이지를 열라면 {home}, 검색 화면이면 {search}, 아니면 null */
+function parseWeb(q){
+  const t=q.trim().replace(/[.!?~]+$/,'').replace(/\s+/g,' ');let m;
+  const pre='^(?:(?:인터넷|엣지|에지|웹|브라우저|크롬)\\s?(?:에서|으로|로|에|창에)?\\s+)?',end='\\s?(?:줘|줄래|주세요|줘요|달라|봐|볼래|해|해줘)?$';
+  if(m=t.match(new RegExp(pre+'(.+?)\\s*(?:을|를)?\\s*(?:검색해서|검색해|검색 후|찾아서)?\\s*(?:의)?\\s*(?:공식\\s?)?(?:홈페이지|홈피|웹사이트|사이트|누리집)\\s*(?:으로|로|를|을|에|좀|까지)*\\s*(?:들어가|들어 가|열어|접속|띄워|이동|가|보여|찾아|연결|켜|검색)'+end)))return {home:m[1].trim()};
+  if((m=t.match(new RegExp('^(?:엣지|에지|인터넷|브라우저|크롬)\\s?(?:에서|으로|로|에)?\\s+(.+?)\\s*(?:을|를|좀)?\\s*(?:열어|들어가|접속|띄워|켜)'+end))))return {home:m[1].trim()};
+  if((m=t.match(new RegExp('^(.+?)\\s*(?:에|으로|로)?\\s*(?:들어가|접속)'+end)))&&siteOf(m[1]))return {home:m[1].trim()};
+  if(m=t.match(new RegExp('^(?:인터넷|엣지|에지|웹|브라우저|크롬|네이버)\\s?(?:에서|으로|로|에|창에)?\\s+(.+?)\\s*(?:을|를|좀)?\\s*(?:검색|찾아)'+end)))return {search:m[1].trim(),web:true};
+  if(m=t.match(new RegExp('^(.+?)\\s*(?:을|를|좀)?\\s*검색'+end)))return {search:m[1].trim()};
+  return null}
+async function webFlow(c,my){
+  const name=c.home||c.search,q=encodeURIComponent;let url='https://search.naver.com/search.naver?query='+q(name),say1=`${name}, 검색 화면을 열게요.`;
+  if(c.home){const s=siteOf(c.home);say1=`${c.home} 홈페이지를 열게요.`;
+    if(s)url=s;else if(cfg.first!==false)url='https://duckduckgo.com/?kl=kr-kr&q='+q('!ducky '+c.home+' 공식 홈페이지');else url='https://search.naver.com/search.naver?query='+q(c.home+' 홈페이지')}
+  if(!await tellApp(say1,my))return;
+  const r=Native.openWeb(cfg.web||'edge',url);tr('웹: '+(r||'실패')+' '+name);if(!r)await tellApp('인터넷 앱을 열지 못했어요.',my);else await pause(1500)}
+
+/* ---------- 앱 열기 ---------- */
+const NICK={카톡:'com.kakao.talk',카카오톡:'com.kakao.talk',인스타:'com.instagram.android',인스타그램:'com.instagram.android',유튜브:'com.google.android.youtube',유튜브뮤직:'com.google.android.apps.youtube.music',페이스북:'com.facebook.katana',페북:'com.facebook.katana',넷플릭스:'com.netflix.mediaclient',네이버:'com.nhn.android.search',네이버지도:'com.nhn.android.nmap',카카오맵:'net.daum.android.map',구글지도:'com.google.android.apps.maps',티맵:'com.skt.tmap.ku',쿠팡:'com.coupang.mobile',지메일:'com.google.android.gm',크롬:'com.android.chrome',엣지:'com.microsoft.emmx',브레이브:'com.brave.browser',삼성인터넷:'com.sec.android.app.sbrowser',플레이스토어:'com.android.vending',클로드:'com.anthropic.claude',제미나이:'com.google.android.apps.bard',챗지피티:'com.openai.chatgpt',텔레그램:'org.telegram.messenger',로블록스:'com.roblox.client',구글킵:'com.google.android.keep',킵메모:'com.google.android.keep'};
+/* 앱을 열라는 말이면 [찾은 앱들], '앱'이라고 했는데 없으면 [], 앱 이야기가 아니면 null */
+function parseApp(q,list=null){
+  const t=q.trim().replace(/[.!?~]+$/,'').replace(/\s+/g,' '),end='\\s?(?:줘|줄래|주세요|줘요|달라|봐|해|해줘)?$';
+  let m=t.match(new RegExp('^(.+?)\\s*(앱|어플|어플리케이션|애플리케이션)\\s*(?:을|를|좀)*\\s*(?:열어|켜|실행|틀어|띄워|들어가)'+end)),sure=!!m;
+  if(!m)m=t.match(new RegExp('^(.+?)\\s*(?:을|를|좀)?\\s*(?:열어|켜|실행|띄워)'+end));if(!m)return null;
+  const k=norm(m[1]),all=list||JSON.parse(Native.apps()),nick=NICK[k]&&all.find(a=>a.pkg===NICK[k]);if(nick)return [nick];
+  const exact=all.filter(a=>norm(a.name)===k);if(exact.length)return exact;
+  if(!sure)return null;
+  return k.length<2?[]:all.filter(a=>{const n=norm(a.name);return n.includes(k)||n.length>1&&k.includes(n)}).sort((a,b)=>a.name.length-b.name.length)}
+async function appFlow(l,q,my){
+  if(!l.length)return void await tellApp('그 이름의 앱을 찾지 못했어요.',my);
+  let a=l[0];
+  if(l.length>1){const rows=l.slice(0,5).map(x=>({name:x.name,num:'',pkg:x.pkg}));
+    const i=await choose(rows,[`${rows.length}개를 찾았어요.`,...rows.slice(0,3).map((r,i)=>`${['첫','두','세'][i]} 번째, ${r.name}.`),'몇 번째를 열까요?'],my);if(i===-2)return;if(i<0)return void await tellApp('취소할게요.',my);a=rows[i]}
+  if(!await tellApp(`${a.name}, 열게요.`,my))return;tr('앱: '+a.name);
+  if(!Native.openApp(a.pkg))await tellApp('앱을 열지 못했어요.',my);else await pause(1200)}
+
+/* 다른 앱을 쓰는 중에 무언가를 열려면 '다른 앱 위에 표시'가 필요함 */
+async function mayOpen(my){if(!Native.away()||has().over)return true;
+  await tellApp('다른 앱을 쓰는 중에 열려면 설정에서 다른 앱 위에 표시를 허용해 주세요.',my);return false}
 /* 말로 한 명령이 앱 기능이면 처리하고 true */
 async function appCmd(q,my){
-  const c=parseCall(q);if(c){resume=false;await callFlow(c,my);return true}
+  const tn=parseTone(q);if(tn){cfg.tone=tn;store.set('cfg',cfg);useVoice({...VOICE,...cfg.voice});history=[];await tellApp(tone().ok,my);return true}
+  if(/^(이제|그만)?(그만들어|듣지마|그만듣기|호출꺼|자비스꺼)(줘|요)?$/.test(norm(q))){cfg.bg=false;store.set('cfg',cfg);Native.setBg(false);await tellApp('이제 앱을 열었을 때만 들을게요.',my);return true}
+  const c=parseCall(q);if(c){resume=false;if(!await mayOpen(my))return true;await callFlow(c,my);return true}
   if(/^(음악|노래|유튜브|영상)(좀|을|를)?(꺼|끄|멈춰|멈추|정지|그만|중지)/.test(norm(q))){resume=false;Native.pauseMusic();await tellApp('음악을 멈췄어요.',my);return true}
-  const u=parseMusic(q);if(u!==null){resume=false;await musicFlow(u,my);return true}
-  const p=parseMap(q);if(p&&(p.me||p.find)){await mapFlow(p,my);return true}
+  const u=parseMusic(q);if(u!==null){resume=false;if(!await mayOpen(my))return true;await musicFlow(u,my);return true}
+  const x=/^시계(좀|를)?(켜|띄워|열어)/.test(norm(q))?null:parseApp(q);if(x){resume=false;if(await mayOpen(my))await appFlow(x,q,my);return true}
+  const b=parseWeb(q);if(b&&(b.home||b.web)){resume=false;if(!await mayOpen(my))return true;await webFlow(b,my);return true}
+  const p=parseMap(q);if(p&&(p.me||p.find)){resume=false;if(!await mayOpen(my))return true;await mapFlow(p,my);return true}
+  if(b){resume=false;if(!await mayOpen(my))return true;await webFlow(b,my);return true}
   const n=norm(q);
   if(/^(문자|카톡|카카오톡|메시지)?알림(좀|을)?(꺼|끄|그만)/.test(n)||/^(문자|카톡|카카오톡|알림)(좀|은|을)?읽지마/.test(n)){cfg.note='off';store.set('cfg',cfg);inbox=[];await tellApp('이제 알림을 읽지 않을게요.',my);return true}
   if(/^(문자|카톡|카카오톡|메시지)?알림(좀|을)?켜/.test(n)){cfg.note='full';store.set('cfg',cfg);await tellApp(has().note?'문자와 카톡이 오면 읽어 드릴게요.':'설정에서 알림 접근을 켜 주세요.',my);return true}
@@ -191,7 +240,24 @@ async function appCmd(q,my){
 /* ---------- 목소리 ---------- */
 const VOICE={engine:'',name:'',rate:1,pitch:1};
 let vNow={...VOICE}; /* 설정 화면에서 고르는 중인 값 */
-const useVoice=v=>Native.setVoice(v.engine,v.name,v.rate,v.pitch);
+/* 성격: AI에게 주는 말투 지시와, 목소리 속도·높이·크기 */
+const TONE={
+  plain:{n:'기본',r:1,p:1,v:1,t:'',ok:'원래 말투로 돌아왔어요.'},
+  kind:{n:'상냥하게',r:.95,p:1.1,v:1,t:'아주 상냥하고 다정하게 말한다. 부드러운 "~해요"체를 쓰고, 어울릴 때만 짧게 격려하거나 챙겨 준다.',ok:'네, 이제 상냥하게 말할게요. 언제든 편하게 불러 주세요.'},
+  quiet:{n:'조용조용하게',r:.85,p:.95,v:.5,t:'조용하고 차분하게 말한다. 한두 문장으로 짧게, 감탄사와 느낌표 없이 나지막한 말투로 답한다.',ok:'네, 조용조용 말할게요.'},
+  rough:{n:'거칠게',r:1.1,p:.82,v:1,t:'무뚝뚝하고 터프한 반말로 말한다. "~다", "~해라", "~거든" 같은 말투로 짧게 툭툭 답한다. 욕설, 비하, 협박은 하지 않고 내용은 정확하고 도움이 되게 한다. 사용자가 힘들거나 아프거나 위험하다고 하면 이 말투를 멈추고 따뜻하게 말한다.',ok:'알았다. 이제 거칠게 간다. 할 말 있으면 불러라.'}};
+const tone=()=>TONE[cfg.tone]||TONE.plain;
+const useVoice=(v,k=cfg.tone)=>{const t=TONE[k]||TONE.plain;Native.setLoud(t.v);Native.setVoice(v.engine,v.name,v.rate*t.r,v.pitch*t.p)};
+{const old=rules;rules=()=>old()+(tone().t?'\n[말투. 위의 말투 지시보다 우선한다] '+tone().t:'')}
+/* 말투를 바꾸라는 말이면 종류, 아니면 '' */
+function parseTone(q){const n=norm(q);if(n.length>24)return '';
+  const how=/(말해|말하|대답|답해|말투|성격|목소리|바꿔|변경)/.test(n)||/(하게|게)(좀)?해(줘|라|주세요|달라)?$/.test(n);if(!how)return '';
+  const about=/(말투|성격|목소리)/.test(n),has=(a,b)=>a.test(n)||about&&b.test(n);
+  if(has(/상냥하게|친절하게|다정하게|부드럽게/,/상냥|친절|다정|부드러/))return 'kind';
+  if(has(/조용조용|조용하게|나지막하게|차분하게/,/조용|나지막|차분/))return 'quiet';
+  if(has(/거칠게|터프하게|무뚝뚝하게|까칠하게/,/거친|거칠|터프|무뚝뚝|까칠/))return 'rough';
+  if(/^(말투|성격|목소리)?(를|을|는|은)?(다시)?(원래|기본|평소|보통)(대로|처럼|말투|성격|목소리|으로|로)/.test(n))return 'plain';
+  return ''}
 function voiceForm(){return {engine:$('vEng').value,name:$('vName').value,rate:+$('vRate').value,pitch:+$('vPitch').value}}
 function drawVoice(){const i=JSON.parse(Native.voiceInfo());
   $('vEng').replaceChildren(new Option('자동 (구글 음성 먼저)',''),...i.engines.map(e=>new Option(e.name,e.id)));$('vEng').value=vNow.engine;if($('vEng').selectedIndex<0)$('vEng').value='';
@@ -199,17 +265,18 @@ function drawVoice(){const i=JSON.parse(Native.voiceInfo());
   $('vRate').value=vNow.rate;$('vPitch').value=vNow.pitch;$('vRateT').textContent=vNow.rate.toFixed(2)+'배';$('vPitchT').textContent=vNow.pitch.toFixed(2)}
 function fillVoice(v){vNow={...VOICE,...v};$('vMsg').textContent='마음에 들면 아래 저장을 누르세요.';drawVoice()}
 window.__voice=drawVoice;
-async function trial(){useVoice(vNow);drawVoice();speechSynthesis.cancel();await say(['안녕하세요. 이 목소리로 말할게요. Nice to meet you.'],token)}
+async function trial(){useVoice(vNow,$('fTone').value);drawVoice();speechSynthesis.cancel();await say(['안녕하세요. 이 목소리로 말할게요. Nice to meet you.'],token)}
 $('vEng').onchange=()=>{vNow={...voiceForm(),name:''};useVoice(vNow);$('vMsg').textContent='음성 엔진을 바꿨어요. 들어보기를 눌러 보세요.'};
 for(const k of ['vName','vRate','vPitch'])$(k).onchange=()=>{vNow=voiceForm();trial()};
 $('vTest').onclick=trial;
+$('fTone').onchange=()=>{speechSynthesis.cancel();useVoice(vNow,$('fTone').value);say([(TONE[$('fTone').value]||TONE.plain).ok],token)};
 $('vReset').onclick=()=>{vNow={...VOICE};useVoice(vNow);drawVoice()};
 /* 저장하거나 닫으면 저장된 목소리로 */
 {const old=closeSet;closeSet=()=>{speechSynthesis.cancel();useVoice({...VOICE,...cfg.voice});old()};$('lockX').onclick=$('setX').onclick=()=>closeSet()}
 useVoice({...VOICE,...cfg.voice});
 
 /* ---------- 설정 화면 ---------- */
-function showPerm(){const s=has();$('overMsg').textContent=s.over?'자동으로 돌아올 준비가 됐어요.':'아래 버튼을 눌러 svcair를 허용해야 자동으로 돌아올 수 있어요.';$('pOver').hidden=s.over;$('permMsg').textContent=`마이크 ${s.mic?'허용됨':'꺼짐'} · 연락처와 전화 ${s.phone?'허용됨':'꺼짐'} · 알림 접근 ${s.note?'켜짐':'꺼짐'}`}
+function showPerm(){const s=has();$('overMsg').textContent=s.over?'자동으로 돌아오거나 다른 앱 위에서 도울 준비가 됐어요.':'아래 버튼을 눌러 svcair를 허용해야 자동으로 돌아오고, 다른 앱을 쓰는 중에도 도울 수 있어요.';$('pOver').hidden=s.over;$('permMsg').textContent=`마이크 ${s.mic?'허용됨':'꺼짐'} · 연락처와 전화 ${s.phone?'허용됨':'꺼짐'} · 알림 접근 ${s.note?'켜짐':'꺼짐'}`}
 $('pPhone').onclick=async()=>{const ok=await askPerm('phone');showPerm();if(!ok)Native.appSettings()};
 $('pNote').onclick=()=>Native.noteSettings();
 $('pOver').onclick=()=>Native.overSettings();
@@ -227,6 +294,15 @@ $('verGo').onclick=()=>Native.openUpdate();
 /* ---------- 화면 방향 ---------- */
 Native.setTurn(cfg.turn||'auto');
 {const old=closeSet;closeSet=()=>{old();Native.setTurn(cfg.turn||'auto')}}
+
+/* ---------- 다른 앱을 쓰는 동안 듣기 ---------- */
+const bgSync=()=>Native.setBg(cfg.bg!==false);
+window.__bgOff=()=>{cfg.bg=false;store.set('cfg',cfg);if(Native.away())stopAll()};
+/* 떠 있는 눈을 누르면 이름을 부르지 않고 바로 말하기 */
+window.__tap=()=>$('face').onclick();
+{const old=setState;setState=(s,m)=>{old(s,m);Native.mood(s)}}
+{const old=micOk;micOk=async()=>{const ok=await old();if(ok)bgSync();return ok}}
+{const old=closeSet;closeSet=()=>{old();if(has().mic)bgSync()}}
 
 /* ---------- 시작 ---------- */
 /* 비밀번호는 설정에 들어갈 때만. 준비가 끝났으면 앱을 열자마자 로봇 화면으로 */

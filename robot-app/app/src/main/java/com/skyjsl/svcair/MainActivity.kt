@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -57,7 +58,10 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         audio = getSystemService(AudioManager::class.java)
         startTts("")
-        web = WebView(this)
+        web = object : WebView(this) {
+            // 뒤에서 듣는 동안에는 페이지가 멈추지 않게 보이는 상태로 둔다
+            override fun onWindowVisibilityChanged(v: Int) = super.onWindowVisibilityChanged(if (listening()) View.VISIBLE else v)
+        }
         setContentView(web)
         web.settings.apply {
             javaScriptEnabled = true
@@ -93,6 +97,9 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         shown = this
+        current = this
+        bubble.hide()
+        startBackground()
         requestedOrientation = turn
         hideBars()
         if (noteAllowed() && NoteService.live == null)
@@ -102,6 +109,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         shown = null
+        if (listening()) { bubble.show(); super.onPause(); return }
         srId = -1
         sr?.cancel()
         tts?.stop()
@@ -111,6 +119,9 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         comeback.stop()
+        bubble.hide()
+        stopService(Intent(this, ListenService::class.java))
+        if (current === this) current = null
         sr?.destroy()
         tts?.shutdown()
         web.destroy()
@@ -133,10 +144,24 @@ class MainActivity : Activity() {
         main.post { if (!isDestroyed) web.evaluateJavascript("window.$fn&&window.$fn($args)", null) }
     }
 
+    // ---- 다른 앱을 쓰는 동안 듣기 ----
+    private val bubble by lazy { Bubble(this) { js("__tap") } }
+    @Volatile private var bg = false
+    private fun listening() = bg && ListenService.running && has(Manifest.permission.RECORD_AUDIO)
+    private fun active() = shown != null || listening()
+    /** 뒤에 있을 때 다른 앱을 여는 건 "다른 앱 위에 표시"가 허용돼야 된다 */
+    private fun canOpen() = shown != null || (listening() && comeback.allowed())
+    private fun startBackground() {
+        if (!bg || ListenService.running || shown == null || !has(Manifest.permission.RECORD_AUDIO)) return
+        try { startForegroundService(Intent(this, ListenService::class.java)) } catch (_: Exception) {}
+    }
+    fun stopBackground() { bg = false; bubble.hide(); js("__bgOff"); if (shown == null) { srId = -1; sr?.cancel(); tts?.stop(); unmute() } }
+
     // ---- 화면 방향 ----
     private var turn = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
     /** 지도는 직전 화면 방향을 이어받을 수 있어서, 폰이면 세로로 돌린 뒤에 연다 */
     private fun portraitFirst() {
+        if (shown == null) return
         val c = resources.configuration
         if (c.orientation != Configuration.ORIENTATION_LANDSCAPE || c.smallestScreenWidthDp >= 600) return
         main.post { requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
@@ -163,6 +188,7 @@ class MainActivity : Activity() {
     private var voice = ""
     private var speed = 1f
     private var pitch = 1f
+    private var loud = 1f
     /** 고른 엔진이 없으면 구글 음성을, 그것도 없으면 폰의 기본 음성을 쓴다 */
     private fun startTts(want: String) {
         val pick = want.ifEmpty { GOOGLE_TTS }
@@ -220,7 +246,7 @@ class MainActivity : Activity() {
 
     // ---- 음성 인식 ----
     private fun startListen(lang: String, id: Int) {
-        if (shown == null) return srEnd(id, "aborted")
+        if (!active()) return srEnd(id, "aborted")
         if (!has(Manifest.permission.RECORD_AUDIO)) return srEnd(id, "not-allowed")
         if (!SpeechRecognizer.isRecognitionAvailable(this)) return srEnd(id, "service-not-allowed")
         val r = sr ?: SpeechRecognizer.createSpeechRecognizer(this).also { sr = it }
@@ -277,14 +303,15 @@ class MainActivity : Activity() {
             main.post {
                 unmute()
                 val t = tts
-                if (t == null || !ttsReady || shown == null) { js("__tts", id, "error"); return@post }
+                if (t == null || !ttsReady || !active()) { js("__tts", id, "error"); return@post }
                 val v = if (voice.isNotEmpty() && lang.startsWith("ko")) koreanVoices().find { it.name == voice } else null
                 if (v == null || t.setVoice(v) != TextToSpeech.SUCCESS) t.setLanguage(Locale.forLanguageTag(lang))
                 t.setSpeechRate(rate * speed)
                 t.setPitch(pitch)
-                if (t.speak(text, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) js("__tts", id, "error")
+                if (t.speak(text, TextToSpeech.QUEUE_ADD, Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, loud) }, id) != TextToSpeech.SUCCESS) js("__tts", id, "error")
             }
         }
+        @JavascriptInterface fun setLoud(v: Float) { main.post { loud = v.coerceIn(0.2f, 1f) } }
         @JavascriptInterface fun setVoice(e: String, v: String, r: Float, p: Float) {
             main.post {
                 voice = v
@@ -322,7 +349,7 @@ class MainActivity : Activity() {
 
         /** 지도 앱에서 장소를 찾거나(query) 좌표에 표시한다. 연 앱의 이름을, 못 열면 빈 글자를 돌려준다 */
         @JavascriptInterface fun openMap(want: String, query: String, lat: Double, lng: Double): String {
-            if (shown == null) return ""
+            if (!canOpen()) return ""
             portraitFirst()
             val q = Uri.encode(query)
             val here = query.isEmpty()
@@ -342,9 +369,18 @@ class MainActivity : Activity() {
             } catch (e: Exception) { main.post { requestedOrientation = turn }; "" }
         }
 
+        /** 고른 브라우저로 웹페이지를 연다. 없으면 폰의 기본 브라우저로 연다 */
+        @JavascriptInterface fun openWeb(want: String, url: String): String {
+            if (!canOpen() || !(url.startsWith("https://") || url.startsWith("http://"))) return ""
+            val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val pkg = mapOf("edge" to "com.microsoft.emmx", "chrome" to "com.android.chrome", "brave" to "com.brave.browser", "samsung" to "com.sec.android.app.sbrowser")[want]
+            if (pkg != null) try { startActivity(Intent(view).setPackage(pkg)); return want } catch (_: Exception) {}
+            return try { startActivity(view); "other" } catch (e: Exception) { "" }
+        }
+
         /** 유튜브 주소를 Brave로 연다. 없으면 기본 앱으로 연다 */
         @JavascriptInterface fun openVideo(url: String): String {
-            if (shown == null || !url.startsWith("https://www.youtube.com/")) return ""
+            if (!canOpen() || !url.startsWith("https://www.youtube.com/")) return ""
             val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE)
             try { startActivity(Intent(view).setPackage("com.brave.browser")); return "brave" } catch (_: Exception) {}
             return try { startActivity(view); "other" } catch (e: Exception) { "" }
@@ -367,6 +403,34 @@ class MainActivity : Activity() {
             }
             if (shown != null) requestedOrientation = turn
         } }
+
+        @JavascriptInterface fun setBg(on: Boolean) { main.post {
+            bg = on
+            if (on) {
+                startBackground()
+                if (Build.VERSION.SDK_INT >= 33 && shown != null && !asked && !has(Manifest.permission.POST_NOTIFICATIONS) && has(Manifest.permission.RECORD_AUDIO)) {
+                    asked = true
+                    need(arrayOf(Manifest.permission.POST_NOTIFICATIONS)) {}
+                }
+            } else stopService(Intent(this@MainActivity, ListenService::class.java))
+        } }
+        @JavascriptInterface fun away(): Boolean = shown == null
+        @JavascriptInterface fun screenOn(): Boolean = getSystemService(PowerManager::class.java).isInteractive
+        @JavascriptInterface fun mood(s: String) { main.post { bubble.mood(s) } }
+
+        /** 폰에 깔린 앱 목록. 이름과 식별 이름만 쓰고 밖으로 보내지 않는다 */
+        @JavascriptInterface fun apps(): String {
+            val out = JSONArray()
+            packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                .distinctBy { it.activityInfo.packageName }.filter { it.activityInfo.packageName != packageName }
+                .forEach { out.put(JSONObject().put("name", it.loadLabel(packageManager).toString()).put("pkg", it.activityInfo.packageName)) }
+            return out.toString()
+        }
+        @JavascriptInterface fun openApp(pkg: String): Boolean {
+            if (!canOpen()) return false
+            val i = packageManager.getLaunchIntentForPackage(pkg) ?: return false
+            return try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true } catch (e: Exception) { false }
+        }
 
         @JavascriptInterface fun version(): Long = packageManager.getPackageInfo(packageName, 0).let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else 1L }
         @JavascriptInterface fun openUpdate() { main.post {
@@ -406,7 +470,7 @@ class MainActivity : Activity() {
         /** ok: 바로 걺, dial: 번호만 입력된 전화 화면을 엶 */
         @JavascriptInterface fun call(num: String): String {
             val n = num.filter { it.isDigit() || it == '+' || it == '*' || it == '#' }
-            if (n.isEmpty() || shown == null) return "err"
+            if (n.isEmpty() || !canOpen()) return "err"
             val direct = has(Manifest.permission.CALL_PHONE) && n.length >= 7 && n.none { it == '*' || it == '#' }
             return try {
                 startActivity(Intent(if (direct) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", n, null)))
@@ -420,5 +484,8 @@ class MainActivity : Activity() {
         const val HOST = "appassets.androidplatform.net"
         /** 화면에 보일 때만 값이 있다 */
         @Volatile var shown: MainActivity? = null
+        /** 뒤에 있어도 살아 있는 화면 */
+        @Volatile var current: MainActivity? = null
+        private var asked = false
     }
 }
