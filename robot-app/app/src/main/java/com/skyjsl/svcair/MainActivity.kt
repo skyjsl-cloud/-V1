@@ -292,12 +292,36 @@ class MainActivity : Activity() {
         @JavascriptInterface fun ask(what: String, id: Int) {
             val p = if (what == "mic") arrayOf(Manifest.permission.RECORD_AUDIO)
             else arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE)
-            main.post { need(p) { js("__perm", id, it) } }
+            // 정확한 위치를 거절하고 대략적인 위치만 허용해도 쓸 수 있다
+            if (what == "place") main.post {
+                need(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) { js("__perm", id, has(Manifest.permission.ACCESS_COARSE_LOCATION)) }
+            } else main.post { need(p) { js("__perm", id, it) } }
         }
         @JavascriptInterface fun state(): String = JSONObject()
             .put("mic", has(Manifest.permission.RECORD_AUDIO))
             .put("phone", has(Manifest.permission.READ_CONTACTS) && has(Manifest.permission.CALL_PHONE))
             .put("note", noteAllowed()).toString()
+
+        /** 지도 앱에서 장소를 찾거나(query) 좌표에 표시한다. 연 앱의 이름을, 못 열면 빈 글자를 돌려준다 */
+        @JavascriptInterface fun openMap(want: String, query: String, lat: Double, lng: Double): String {
+            if (shown == null) return ""
+            val q = Uri.encode(query)
+            val here = query.isEmpty()
+            val label = Uri.encode("현재 위치")
+            val apps = listOf(
+                Triple("naver", "com.nhn.android.nmap", if (here) "nmap://place?lat=$lat&lng=$lng&name=$label&appname=$packageName" else "nmap://search?query=$q&appname=$packageName"),
+                Triple("kakao", "net.daum.android.map", if (here) "kakaomap://look?p=$lat,$lng" else "kakaomap://search?q=$q"),
+                Triple("google", "com.google.android.apps.maps", if (here) "geo:$lat,$lng?q=$lat,$lng($label)" else "geo:0,0?q=$q")
+            ).sortedByDescending { it.first == want }
+            for ((name, pkg, uri) in apps) try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg))
+                return name
+            } catch (_: Exception) {}
+            return try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (here) "geo:$lat,$lng?q=$lat,$lng" else "https://map.naver.com/p/search/$q")))
+                "web"
+            } catch (e: Exception) { "" }
+        }
 
         @JavascriptInterface fun version(): Long = packageManager.getPackageInfo(packageName, 0).let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else 1L }
         @JavascriptInterface fun openUpdate() { main.post {

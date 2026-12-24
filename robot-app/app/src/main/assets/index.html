@@ -167,6 +167,9 @@ input,textarea,select{background:var(--panel);border:1px solid #3b5b7a;border-ra
   <label>목소리 높이 <span id="vPitchT"></span><input id="vPitch" type="range" min="0.7" max="1.4" step="0.05"></label>
   <div class="row"><button type="button" id="vTest">들어보기</button><button type="button" id="vReset">처음 값으로</button></div>
   <p id="vMsg" role="status">마음에 들면 아래 저장을 누르세요.</p>
+  <h1>지도</h1>
+  <label>장소를 찾을 때 열 앱<select id="fMap"><option value="naver">네이버 지도</option><option value="kakao">카카오맵</option><option value="google">구글 지도</option></select></label>
+  <p>고른 앱이 없으면 깔려 있는 다른 지도 앱으로 열어요.</p>
   <h1>전화 · 알림</h1>
   <p id="permMsg" role="status"></p>
   <div class="row"><button type="button" id="pPhone">연락처·전화 허용</button><button type="button" id="pNote">알림 접근 켜기</button><button type="button" id="pApp">앱 정보 열기</button></div>
@@ -372,7 +375,7 @@ function rules(){return `너는 성인 사용자 한 명이 쓰는 한국어 음
 - 답은 소리로 읽히고 화면에 크게 표시된다. 결론부터 2~5문장으로 짧게, 존댓말로 답한다. 자세히 알려 달라고 하면 더 길게 답한다. 마크다운, 목록 기호, 이모지, 링크는 쓰지 않는다.
 - 영어를 물으면 표현과 뜻, 짧은 예문을 알려준다. 사용자가 영어로 말하면 영어로 답한다.
 - 너는 인터넷 검색을 못 한다. 날씨, 뉴스, 주가, 경기 결과처럼 지금 확인해야 하는 정보는 아래에 자료가 붙어 있을 때만 말하고, 없으면 확인할 수 없다고 말한다. 숫자를 절대 지어내지 않는다. 모르면 모른다고 말한다. 음성 인식 오류로 보이면 다시 물어본다.
-- 전화 걸기와 문자·카톡 읽기는 앱이 따로 한다. 너는 직접 전화하거나 알림을 볼 수 없고, 했다고 말하지 않는다. 방법을 물으면 "엄마한테 전화해", "알림 읽어줘"처럼 말하면 된다고 알려준다.
+- 전화 걸기와 문자·카톡 읽기는 앱이 따로 한다. 너는 직접 전화하거나 알림을 볼 수 없고, 했다고 말하지 않는다. 방법을 물으면 "엄마한테 전화해", "알림 읽어줘", "내 위치 보여줘", "춘천역 지도에서 찾아줘"처럼 말하면 된다고 알려준다.
 ${cfg.rule?'사용자가 추가한 규칙: '+cfg.rule:''}`}
 
 async function answer(q,my){
@@ -442,7 +445,7 @@ document.addEventListener('visibilitychange',()=>{if(!running)return;stopAll();i
 function openLock(){$('pinIn').value='';$('pinMsg').textContent='';$('lock').hidden=false;$('pinIn').focus()}
 function openSet(){stopAll();setState('off');after=showSet;cfg.pin?openLock():showSet()}
 function showSet(){$('lock').hidden=true;$('set').hidden=false;
-  $('fName').value=cfg.name;draft={...cfg,keys:{...cfg.keys},models:{...cfg.models}};$('fAi').value=cfg.ai;$('fUrl').value=cfg.url;showAi();$('fPin').value=cfg.pin;$('fMax').value=cfg.max;$('fText').checked=!!cfg.text;$('fNote').value=cfg.note||'full';$('fNFrom').value=cfg.nFrom??22;$('fNTo').value=cfg.nTo??7;fillVoice(cfg.voice);$('fQuiz').checked=cfg.quiz!==false;$('fQadd').value=cfg.quizAdd||'';$('fRest').value=cfg.rest||'sleep';$('fMin').value=cfg.restMin||5;$('fLoc').checked=!!cfg.loc;$('fCity').value=cfg.city||'';$('fRule').value=cfg.rule;drawLog()}
+  $('fName').value=cfg.name;draft={...cfg,keys:{...cfg.keys},models:{...cfg.models}};$('fAi').value=cfg.ai;$('fUrl').value=cfg.url;showAi();$('fPin').value=cfg.pin;$('fMax').value=cfg.max;$('fText').checked=!!cfg.text;$('fNote').value=cfg.note||'full';$('fMap').value=cfg.map||'naver';$('fNFrom').value=cfg.nFrom??22;$('fNTo').value=cfg.nTo??7;fillVoice(cfg.voice);$('fQuiz').checked=cfg.quiz!==false;$('fQadd').value=cfg.quizAdd||'';$('fRest').value=cfg.rest||'sleep';$('fMin').value=cfg.restMin||5;$('fLoc').checked=!!cfg.loc;$('fCity').value=cfg.city||'';$('fRule').value=cfg.rule;drawLog()}
 let draft=cfg;
 $('fAi').replaceChildren(...Object.entries(AI).map(([k,v])=>new Option(v.n,k)));
 const opts=l=>$('models').replaceChildren(...l.map(m=>new Option(m,m)));
@@ -458,7 +461,7 @@ function drawLog(){const l=store.get('log',[]);$('log').replaceChildren(...l.map
 function closeSet(){$('set').hidden=$('lock').hidden=true;intro();if(running)loop()}
 $('gear').onclick=$('goSet').onclick=openSet;$('lockX').onclick=$('setX').onclick=closeSet;
 $('lockForm').onsubmit=e=>{e.preventDefault();if($('pinIn').value===cfg.pin){$('lock').hidden=true;after()}else $('pinMsg').textContent='비밀번호가 달라요.'};
-$('setForm').onsubmit=e=>{e.preventDefault();keep();cfg={name:$('fName').value.trim()||'자비스',ai:draft.ai,keys:draft.keys,models:draft.models,url:draft.url,pin:$('fPin').value,max:+$('fMax').value,text:$('fText').checked,note:$('fNote').value,nFrom:+$('fNFrom').value,nTo:+$('fNTo').value,voice:voiceForm(),quiz:$('fQuiz').checked,quizAdd:$('fQadd').value.trim(),rest:$('fRest').value,restMin:+$('fMin').value,loc:$('fLoc').checked,city:$('fCity').value.trim(),rule:$('fRule').value.trim()};store.set('cfg',cfg);history=[];closeSet()};
+$('setForm').onsubmit=e=>{e.preventDefault();keep();cfg={name:$('fName').value.trim()||'자비스',ai:draft.ai,keys:draft.keys,models:draft.models,url:draft.url,pin:$('fPin').value,max:+$('fMax').value,text:$('fText').checked,note:$('fNote').value,map:$('fMap').value,nFrom:+$('fNFrom').value,nTo:+$('fNTo').value,voice:voiceForm(),quiz:$('fQuiz').checked,quizAdd:$('fQadd').value.trim(),rest:$('fRest').value,restMin:+$('fMin').value,loc:$('fLoc').checked,city:$('fCity').value.trim(),rule:$('fRule').value.trim()};store.set('cfg',cfg);history=[];closeSet()};
 $('fLoc').onchange=async()=>{if(!$('fLoc').checked)return;$('locMsg').textContent='위치를 찾고 있어요. 허용 창이 뜨면 허용을 누르세요.';
   try{$('locMsg').textContent='찾았어요: '+(await here()).name+'. 아래 저장을 누르세요.'}catch(e){$('fLoc').checked=false;$('locMsg').textContent=e.message+'. 폰의 위치를 켜고 이 앱의 위치 권한을 허용해 주세요.'}};
 $('logDel').onclick=()=>{if(confirm('대화 기록을 모두 지울까요?')){store.set('log',[]);drawLog()}};

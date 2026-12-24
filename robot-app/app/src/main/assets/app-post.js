@@ -106,9 +106,45 @@ setInterval(async()=>{
     if(my===token){zNext=z;loop()}
   }finally{reading=false}},700);
 
+/* ---------- 지도 ---------- */
+const ADDR=/^(\S+(도|시|군|구|읍|면)\s*)*\S*[가-힣\d](로|길|동|리|가)\s*\d+(\s*번?길\s*\d*)?(\s*(-|다시)\s*\d+)?\s*(번지)?$/;
+const SPOT=/(역|터미널|공항|병원|의원|약국|학교|대학|학원|마트|시장|식당|맛집|카페|주유소|충전소|은행|우체국|시청|구청|군청|도청|주민센터|복지센터|경찰서|파출소|소방서|공원|도서관|박물관|미술관|극장|영화관|호텔|펜션|아파트|백화점|편의점|휴게소|해수욕장|캠핑장|스키장|체육관|수영장|주차장|화장실|톨게이트|나들목|교회|성당|센터|빌딩|타워|[가-힣]점)$/;
+/* 이름만 말해도 장소로 볼 만큼 분명한 것 */
+const SURE=/([가-힣]{2,}역|터미널|공항|병원|시청|군청|구청|도청|대학교|초등학교|중학교|고등학교|휴게소|해수욕장|톨게이트|도서관|박물관|백화점)$/;
+const NOTSPOT=/(지역|영역|구역|번역|통역|무역|면역|반역|현역|전역|배역|성역|용역|노역|직역)$/;
+const tidy=s=>s.replace(/^(저기|그럼|혹시|지금|나|내|제일|가장)\s+/,'').replace(/\s*(을|를|좀|의|까지|으로|에서)$/,'').trim();
+const isSpot=s=>s.length>1&&!NOTSPOT.test(s)&&(SPOT.test(s)||ADDR.test(s));
+/* 내 위치면 {me:true}, 장소면 {find:'이름'}, 아니면 null */
+function parseMap(q){
+  const t=q.trim().replace(/[.!?~]+$/,'').replace(/\s+/g,' '),n=norm(t);
+  if(/^(지금|현재)?(나의|내가|나는|내|나|현재|우리)?(지금|현재)?(있는)?(위치|곳)(를|을|가|는|좀)*(지도)?(에|에서|로)?(좀)?(보여|알려|표시|띄워|찾아|확인|어디|켜)/.test(n)&&/위치|있는곳/.test(n)
+   ||/^(지금|현재)?(여기가|여기는|여기|내가|나는|나)?(지금|현재)?(여기가|여기|있는곳이)?(어디야|어디지|어디에있어|어디있어|어디있지|어디쯤이야|어디예요|어디임)$/.test(n)
+   ||/^(지금)?(나의|내|현재)위치$/.test(n))return {me:true};
+  const V='(?:찾아|보여|열어|띄워|띠워|검색|알려|표시|켜)';let m;
+  if(m=t.match(new RegExp('^지도\\s?(?:앱)?\\s?(?:에서|에|로|를)?\\s+(.+?)\\s*(?:을|를|좀)?\\s*'+V)))return {find:tidy(m[1])};
+  if(m=t.match(new RegExp('^(.+?)\\s*(?:을|를|좀)?\\s*지도\\s?(?:앱)?\\s?(?:에서|에|로|를|좀)*\\s*'+V)))return {find:tidy(m[1])};
+  if(m=t.match(new RegExp('^(.+?)\\s*(?:의)?\\s*위치\\s*(?:를|좀|가)?\\s*(?:'+V+'|어디)')))return {find:tidy(m[1])};
+  if(m=t.match(/^(.+?)\s*(?:까지|으로|로)?\s*(?:가는\s?길|길\s?찾|길\s?안내|내비|네비|안내해)/))return tidy(m[1])?{find:tidy(m[1])}:null;
+  if(m=t.match(/^(?:이\s?)?(?:근처|주변|가까운|여기서 가까운)\s*(?:에|에 있는)?\s*(.+?)\s*(?:을|를|좀|이|가|은|는)?\s*(?:찾아|보여|알려|검색|어디|있어)/))return {find:tidy(m[1])};
+  if((m=t.match(/^(.+?)\s*(?:은|는|이|가)?\s*(?:어디야|어디에 ?있|어디 ?있|어디지|어디예요|어딨)/))||(m=t.match(/^(.+?)\s*(?:을|를|좀)?\s*(?:찾아|검색)\s?(?:줘|줄래|주세요|봐|달라|해줘|해)?$/)))
+    {const p=tidy(m[1]);return isSpot(p)?{find:p}:null}
+  return t.length<=30&&!NOTSPOT.test(t)&&(SURE.test(t)||ADDR.test(t))&&t.split(' ').length<=6?{find:t}:null}
+async function mapFlow(c,my){
+  const want=cfg.map||'naver';
+  if(c.find){if(!await tellApp(`지도에서 ${c.find}, 찾아볼게요.`,my))return;
+    const r=Native.openMap(want,c.find,0,0);tr('지도: '+(r||'실패'));if(!r)await tellApp('지도를 열지 못했어요.',my);else await pause(1500);return}
+  if(!await tellApp('지금 위치를 찾고 있어요.',my))return;setState('think');
+  if(!await askPerm('place'))return void await tellApp('위치 권한이 없어요. 설정의 앱 정보에서 허용해 주세요.',my);
+  let g;try{g=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:15000,maximumAge:15000}))}
+  catch(e){if(my===token)await tellApp('위치를 찾지 못했어요. 폰의 위치를 켜 주세요.',my);return}
+  if(my!==token)return;const far=g.coords.accuracy;
+  if(!await tellApp(far>500?'대략적인 위치만 알 수 있어요. 지도에 보여드릴게요.':'지금 위치를 지도에 보여드릴게요.',my))return;
+  const r=Native.openMap(want,'',g.coords.latitude,g.coords.longitude);tr('내 위치 지도: '+(r||'실패'));if(!r)await tellApp('지도를 열지 못했어요.',my);else await pause(1500)}
+
 /* 말로 한 명령이 앱 기능이면 처리하고 true */
 async function appCmd(q,my){
   const c=parseCall(q);if(c){await callFlow(c,my);return true}
+  const p=parseMap(q);if(p&&(p.me||p.find)){await mapFlow(p,my);return true}
   const n=norm(q);
   if(/^(문자|카톡|카카오톡|메시지)?알림(좀|을)?(꺼|끄|그만)/.test(n)||/^(문자|카톡|카카오톡|알림)(좀|은|을)?읽지마/.test(n)){cfg.note='off';store.set('cfg',cfg);inbox=[];await tellApp('이제 알림을 읽지 않을게요.',my);return true}
   if(/^(문자|카톡|카카오톡|메시지)?알림(좀|을)?켜/.test(n)){cfg.note='full';store.set('cfg',cfg);await tellApp(has().note?'문자와 카톡이 오면 읽어 드릴게요.':'설정에서 알림 접근을 켜 주세요.',my);return true}
