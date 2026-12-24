@@ -320,6 +320,8 @@ function afterWake(text){const n=norm(cfg.name);let acc='',map=[];
 async function loop(){const my=++token;let bad=0;
   while(running&&my===token){
     if(Native.inCall()){setState('idle');$('status').textContent='통화 중에는 듣지 않아요';await pause(2000);continue}
+    if(await musicPlaying()){if(my!==token)return;setState('idle');if(!document.body.dataset.z)$('status').textContent='음악 재생 중 · 누르면 들어요';await pause(1500);continue}
+    if(my!==token)return;
     setState('idle');
     const r=await listen({});
     if(my!==token||!running)return;

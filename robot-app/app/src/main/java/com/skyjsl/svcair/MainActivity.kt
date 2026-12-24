@@ -346,6 +346,7 @@ class MainActivity : Activity() {
             try { startActivity(Intent(view).setPackage("com.brave.browser")); return "brave" } catch (_: Exception) {}
             return try { startActivity(view); "other" } catch (e: Exception) { "" }
         }
+        @JavascriptInterface fun musicOn(): Boolean = audio.isMusicActive
         @JavascriptInterface fun pauseMusic() {
             for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) audio.dispatchMediaKeyEvent(KeyEvent(a, KeyEvent.KEYCODE_MEDIA_PAUSE))
         }

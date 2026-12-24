@@ -99,6 +99,7 @@ const coverOpen=()=>[...document.querySelectorAll('.cover')].some(c=>!c.hidden);
 /* 대화 중에는 기다렸다가, 쉬고 있을 때만 읽고 원래 화면으로 돌아감 */
 setInterval(async()=>{
   if(inbox.length&&night())inbox=[];
+  if(inbox.length&&Native.musicOn()&&!reading)return; /* 음악 중에는 기다렸다가 읽음 */
   if(reading||!inbox.length||!running||state!=='idle'||coverOpen()||document.hidden||Native.inCall())return;
   reading=true;const z=document.body.dataset.z||'',list=inbox.splice(0);
   try{stopAll();const my=token;await pause(300);
@@ -143,6 +144,8 @@ async function mapFlow(c,my){
   const r=Native.openMap(want,'',g.coords.latitude,g.coords.longitude);tr('내 위치 지도: '+(r||'실패'));if(!r)await tellApp('지도를 열지 못했어요.',my);else await pause(1500)}
 
 /* ---------- 음악 (Brave에서 유튜브) ---------- */
+/* 마이크를 켜면 다른 앱의 음악이 끊기므로, 음악이 나오는 동안은 눈을 눌렀을 때만 듣는다. 방금 끝난 비서 목소리는 음악으로 치지 않음 */
+async function musicPlaying(){if(!Native.musicOn())return false;await pause(700);return Native.musicOn()}
 /* 틀어 달라는 말이면 찾을 말(없으면 ''), 아니면 null */
 function parseMusic(q){
   const t=q.trim().replace(/[.!?~]+$/,'').replace(/\s+/g,' '),end='\\s?(?:줘|줄래|주세요|줘요|달라|달라고|봐|해줘|해|라)?$';let m;
