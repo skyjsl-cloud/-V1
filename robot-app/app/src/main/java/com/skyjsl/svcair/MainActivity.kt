@@ -5,7 +5,9 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
@@ -90,6 +92,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         shown = this
+        requestedOrientation = turn
         hideBars()
         if (noteAllowed() && NoteService.live == null)
             NotificationListenerService.requestRebind(ComponentName(this, NoteService::class.java))
@@ -126,6 +129,17 @@ class MainActivity : Activity() {
     fun js(fn: String, vararg a: Any) {
         val args = a.joinToString(",") { if (it is String) JSONObject.quote(it) else it.toString() }
         main.post { if (!isDestroyed) web.evaluateJavascript("window.$fn&&window.$fn($args)", null) }
+    }
+
+    // ---- 화면 방향 ----
+    private var turn = ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+    /** 지도는 직전 화면 방향을 이어받을 수 있어서, 폰이면 세로로 돌린 뒤에 연다 */
+    private fun portraitFirst() {
+        val c = resources.configuration
+        if (c.orientation != Configuration.ORIENTATION_LANDSCAPE || c.smallestScreenWidthDp >= 600) return
+        main.post { requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        for (i in 1..12) { Thread.sleep(100); if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) break }
+        Thread.sleep(250)
     }
 
     // ---- 권한 ----
@@ -306,6 +320,7 @@ class MainActivity : Activity() {
         /** 지도 앱에서 장소를 찾거나(query) 좌표에 표시한다. 연 앱의 이름을, 못 열면 빈 글자를 돌려준다 */
         @JavascriptInterface fun openMap(want: String, query: String, lat: Double, lng: Double): String {
             if (shown == null) return ""
+            portraitFirst()
             val q = Uri.encode(query)
             val here = query.isEmpty()
             val label = Uri.encode("현재 위치")
@@ -315,13 +330,13 @@ class MainActivity : Activity() {
                 Triple("google", "com.google.android.apps.maps", if (here) "geo:$lat,$lng?q=$lat,$lng($label)" else "geo:0,0?q=$q")
             ).sortedByDescending { it.first == want }
             for ((name, pkg, uri) in apps) try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)).setPackage(pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return name
             } catch (_: Exception) {}
             return try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (here) "geo:$lat,$lng?q=$lat,$lng" else "https://map.naver.com/p/search/$q")))
                 "web"
-            } catch (e: Exception) { "" }
+            } catch (e: Exception) { main.post { requestedOrientation = turn }; "" }
         }
 
         /** 유튜브 주소를 Brave로 연다. 없으면 기본 앱으로 연다 */
@@ -334,6 +349,16 @@ class MainActivity : Activity() {
         @JavascriptInterface fun pauseMusic() {
             for (a in intArrayOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) audio.dispatchMediaKeyEvent(KeyEvent(a, KeyEvent.KEYCODE_MEDIA_PAUSE))
         }
+
+        /** auto: 폰을 돌리는 대로, wide: 가로 고정, tall: 세로 고정 */
+        @JavascriptInterface fun setTurn(mode: String) { main.post {
+            turn = when (mode) {
+                "wide" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                "tall" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                else -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+            }
+            if (shown != null) requestedOrientation = turn
+        } }
 
         @JavascriptInterface fun version(): Long = packageManager.getPackageInfo(packageName, 0).let { if (Build.VERSION.SDK_INT >= 28) it.longVersionCode else 1L }
         @JavascriptInterface fun openUpdate() { main.post {

@@ -216,6 +216,10 @@ async function checkUpdate(){const v=Native.version();$('verMsg').textContent='�
 $('verGo').onclick=()=>Native.openUpdate();
 {const old=showSet;showSet=()=>{old();checkUpdate()}}
 
+/* ---------- 화면 방향 ---------- */
+Native.setTurn(cfg.turn||'auto');
+{const old=closeSet;closeSet=()=>{old();Native.setTurn(cfg.turn||'auto')}}
+
 /* ---------- 시작 ---------- */
 /* 비밀번호는 설정에 들어갈 때만. 준비가 끝났으면 앱을 열자마자 로봇 화면으로 */
 const autoStart=()=>{if(!$('start').hidden&&ready(cfg)&&cfg.pin)begin()};
