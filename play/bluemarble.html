@@ -186,7 +186,7 @@ button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 </div></div>
 <div id="rules"><div class="sbox rbox">
   <h2>게임 규칙</h2>
-  <h3>기본</h3><p>시작 자금 300만. 출발점을 지날 때마다 월급 30만을 받아요. 더블이 나오면 한 번 더! 더블 3번이면 무인도로 갑니다.</p>
+  <h3>기본</h3><p>시작 자금 300만. 출발점을 지날 때마다 월급 100만을 받아요. 더블이 나오면 한 번 더! 더블 3번이면 무인도로 갑니다.</p>
   <h3>도시 사기·짓기</h3><p>빈 도시에 도착하면 땅과 함께 별장·빌딩·호텔까지 한 번에 지을 수 있어요. 내 도시에 다시 오면 더 짓고, 호텔이 있으면 랜드마크를 올릴 수 있어요.</p>
   <h3>통행료와 인수</h3><p>상대 도시에 서면 통행료를 내요. 낸 뒤 건설비의 2배를 주면 그 도시를 인수할 수 있어요. 랜드마크는 인수할 수 없어요.</p>
   <h3>특수 칸</h3><p>무인도: 2턴 쉬거나 더블로 탈출, 또는 탈출비 20만. 축제: 내 땅 하나의 통행료가 2배. 세계여행: 원하는 칸으로 바로 이동. 국세청: 총자산의 10% 세금. 황금열쇠: 행운 또는 불운 카드.</p>
@@ -253,7 +253,7 @@ const PC=['#e63946','#1d70f5','#2bb673','#f59f00'];
 const GC=['#ff8fab','#ffa94d','#ffd43b','#8ce99a','#3bc9db','#748ffc','#b197fc','#ff6b6b'];
 const LVN=['땅','별장','빌딩','호텔','랜드마크'];
 const COSTR=[1,.5,1,1.5,2], TOLLR=[.3,1,2.2,3.5,6];
-const START=300, SALARY=30, TOUR_P=20, TOUR_T=[0,10,25,50];
+const START=300, SALARY=100, TOUR_P=20, TOUR_T=[0,10,25,50];
 const D=[['start','출발'],
 ['city','방콕',0,6],['chance','황금열쇠'],['city','베이징',0,6],['city','타이베이',0,7],['tour','제주도'],['city','두바이',1,8],['city','카이로',1,9],
 ['island','무인도'],
@@ -378,7 +378,7 @@ function show3D(pi,i,lv,ms){if(!HAS3)return false;
       parts.forEach(p=>{p.position.y+=p.userData.v*sz.y*.2;if(p.position.y>bx.max.y+1)p.position.y=bx.min.y});
       R3.render(sc,cam);requestAnimationFrame(tick)})();
     return true}catch(e){console.warn(e);return false}}
-const CORNER_SUB={start:'월급 30만',island:'2턴 휴식',fest:'통행료 2배',travel:'원하는 곳으로'};
+const CORNER_SUB={start:'월급 100만',island:'2턴 휴식',fest:'통행료 2배',travel:'원하는 곳으로'};
 
 let R=20,G=null, gid=0, sound=true, rollRes=null, pickRes=null, pickSet=null;
 const sleep=ms=>{const g=gid;return new Promise((r,j)=>setTimeout(()=>g===gid?r():j('abort'),ms))};
@@ -468,7 +468,7 @@ function msg(t,sub){msgUI(t,sub);if(role==='h'){NS.msg=[t,sub||''];mark()}}
 function msgUI(t,sub){$('#msg').innerHTML=esc(t)+(sub?`<small>${esc(sub)}</small>`:'')}
 function log(t,pi){logUI(t,pi);if(role==='h'){NS.logs.push({n:++NS.ln,t,pi:pi??null});NS.logs=NS.logs.slice(-20);mark()}}
 function logUI(t,pi){const d=document.createElement('p');d.textContent=t;if(pi!=null)d.style.setProperty('--c',PC[pi]);const L=$('#logs');L.prepend(d);while(L.children.length>80)L.lastChild.remove()}
-function info(i){const s=G.sq[i];if(!buyable(s)){msg(s.name,{start:'지나가면 월급 30만',island:'2턴 휴식 · 더블 또는 20만으로 탈출',fest:'내 땅 하나 통행료 2배',travel:'다음 칸을 마음대로 고르기',tax:'총자산의 10%를 세금으로',chance:'행운 또는 불운 카드'}[s.type]);return}
+function info(i){const s=G.sq[i];if(!buyable(s)){msg(s.name,{start:'지나가면 월급 100만',island:'2턴 휴식 · 더블 또는 20만으로 탈출',fest:'내 땅 하나 통행료 2배',travel:'다음 칸을 마음대로 고르기',tax:'총자산의 10%를 세금으로',chance:'행운 또는 불운 카드'}[s.type]);return}
   if(s.owner<0){msg(s.name,s.type==='tour'?'관광지 · 20만':`땅 ${fmt(s.L)} · 호텔까지 ${fmt(cum(s.L,0,3))}`);return}
   msg(`${s.name} · ${G.pl[s.owner].name}`,`${s.type==='tour'?'관광지':LVN[s.lv]} · 통행료 ${fmt(toll(i))}${s.type==='city'&&s.lv<4?' · 인수 '+fmt(invested(s)*2):''}`)}
 
