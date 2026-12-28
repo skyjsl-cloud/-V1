@@ -98,7 +98,7 @@ function pitchPos(p, u) {           // u: 0 손에서 놓음, 1 홈플레이트
     -10.2 * (1 - u)
   ];
 }
-const pitchDur = (p, easy, solo) => (solo ? .8 : 1) * PITCH[p.type].dur * (easy ? 1.08 : .84) * (1.14 - .14 * p.acc);
+const pitchDur = (p, easy, solo) => (solo ? .8 : 1) * PITCH[p.type].dur * (easy ? .84 : .65) * (1.14 - .14 * p.acc);
 
 function judge(p, sw, easy, solo, rnd = Math.random) {   // sw: null | {dt,x,y}
   if (!sw) return { k: inZone(p.x, p.y) ? 'look' : 'ball' };
