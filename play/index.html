@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>우리집 놀이터</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#17141c);--ink:light-dark(#1d1822,#f7f3ea);--line:light-dark(#1d1822,#f7f3ea)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.35 Jua,"Malgun Gothic","Noto Sans KR",sans-serif;overflow-x:clip}
+[hidden]{display:none!important}button,input{font:inherit}:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.in{max-width:1180px;margin:auto;padding:0 16px}
+header{padding:22px 0 18px}h1{margin:0 0 14px;font-size:38px;line-height:1.05;font-weight:400}
+.bar{display:flex;gap:8px;flex-wrap:wrap}#q{flex:1 1 180px;height:48px;border:2px solid var(--line);border-radius:14px;background:transparent;color:inherit;padding:0 14px}
+#pub{height:48px;border:2px solid var(--line);border-radius:14px;background:transparent;color:inherit;padding:0 14px;cursor:pointer}#pub[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+section{padding:18px 0 24px;color:#fff}h2{margin:0 0 14px;font-size:25px;font-weight:400}
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:18px 10px}
+.it{position:relative;text-align:center}.it a{display:block;color:inherit;text-decoration:none}
+.ic{display:grid;place-items:center;width:78px;height:78px;margin:0 auto 8px;border-radius:23px;background:#fff;font-size:44px;box-shadow:0 5px 0 #0003;transition:transform .1s}.it a:active .ic{transform:translateY(4px)}
+.nm{display:block;font-size:16px;line-height:1.2;word-break:keep-all}
+.sh{margin-top:4px;min-height:44px;padding:0 12px;border:0;background:none;color:inherit;font-size:14px;cursor:pointer}.sh span{display:inline-block;background:#0000002e;border-radius:9px;padding:4px 10px}
+#no{padding:34px 0;text-align:center}#msg{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1d1822;color:#fff;border-radius:12px;padding:10px 16px;width:max-content;max-width:90vw}
+footer{padding:16px 0 30px;font-size:15px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="in"><h1>우리집 놀이터</h1><div class="bar"><input id="q" type="search" placeholder="이름으로 찾기" aria-label="이름으로 찾기"></div></div></header>
+<main id="m"></main><p id="no" hidden>찾는 이름이 없어요.</p>
+
+<div id="msg" role="status" hidden></div>
+<script>{
+// 새 페이지 추가: [이름, 아이콘, 주소] 한 줄만 넣으면 됩니다
+const D = [
+ ['둘이서 하기', '#d8402f', [['골목야구', 'ball-baseball', '../baseball.html'], ['글자 빙고 온라인', 'grid-dots', '/binggo/'], ['리듬 배틀', 'music', 'rhythm.html'], ['부루마블', 'dice-5', 'bluemarble.html'], ['머리 위 낱말 퀴즈', 'mood-smile', 'wordquiz.html'], ['글자 빙고 5×5', 'table', 'bingo5.html']]],
+ ['혼자 하기', '#a83a7c', [['좀비 브릿지', 'biohazard', 'zombie.html'], ['블록 블라스트', 'cube', 'block.html'], ['고양이 찾기', 'cat', 'cat.html'], ['창공의 에이스', 'plane', 'ace.html'], ['허수아비 활쏘기', 'target-arrow', 'archery.html'], ['주식 게임', 'chart-line', '../' + encodeURIComponent('주식게임') + '.html'], ['가위바위보', 'scissors', 'rps.html'], ['박자 미로', 'metronome', 'beatmaze.html'], ['오르골 미로', 'route', 'orgel.html'], ['등불 강 건너기', 'lamp', 'lantern.html'], ['스도쿠', 'grid-4x4', '../sudoku.html']]],
+ ['공부', '#2563b8', [['하루 열 문제', 'pencil', '../haruten.html'], ['영단어 삼형제', 'abc', '/english_bro_v2/'], ['낱말 퀴즈 풀기', 'help-circle', 'quiz.html']]]
+];
+const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
+let only = false, T; const say = s => { $('msg').textContent = s; $('msg').hidden = false; clearTimeout(T); T = setTimeout(() => $('msg').hidden = true, 3500); };
+for (const [name, col, items] of D) {
+  const s = el('section'), i = el('div', 'in'), g = el('div', 'gr'); s.style.background = col; i.append(el('h2', '', name), g); s.append(i);
+  for (const [n, ic, u] of items) {
+    const d = el('div', 'it'), a = el('a'), k = el('span', 'ic ti ti-' + ic); a.href = u; k.style.color = col; k.setAttribute('aria-hidden', 'true'); a.append(k, el('span', 'nm', n)); d.append(a); d.dataset.n = n.replace(/\s/g, '').toLowerCase();
+    if (0) { d.dataset.p = 1; const b = el('button', 'sh'); b.append(el('span', '', '주소 복사')); b.setAttribute('aria-label', n + ' 주소 복사'); b.onclick = () => navigator.clipboard.writeText(u).then(() => say(n + ' 주소를 복사했어요'), () => say(u)); d.append(b); }
+    g.append(d);
+  }
+  $('m').append(s);
+}
+function filter() { const q = $('q').value.replace(/\s/g, '').toLowerCase(); let any = 0; document.querySelectorAll('section').forEach(s => { let c = 0; s.querySelectorAll('.it').forEach(d => { const ok = d.dataset.n.includes(q) && (!only || d.dataset.p); d.hidden = !ok; c += ok; }); s.hidden = !c; any += c; }); $('no').hidden = !!any; }
+$('q').oninput = filter; 
+filter();
+}</script></body></html>

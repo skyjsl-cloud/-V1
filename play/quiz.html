@@ -1,0 +1,386 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>낱말 퀴즈 풀기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<style>
+/* Layout: sister app of 머리 위 낱말 퀴즈. Menu = colored genre tiles; play = one question card + 2x2 answer buttons; result = score + 틀린 문제 review. Single bright-on-ink look. */
+:root{
+  --ink:#1b1f3a; --ink2:#262b4f; --ink3:#333a68; --paper:#fffaf0; --muted:#b9bddf;
+  --ok:#2fbf71; --bad:#ff5d5d; --gold:#ffd23f;
+  --display:"Jua","Gowun Dodum",system-ui,sans-serif;
+  --body:"Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--ink);color:var(--paper);font-family:var(--body);font-size:16px;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:20px}
+
+h1{font-family:var(--display);font-weight:400;font-size:clamp(30px,7vw,46px);margin:0;line-height:1.1;text-wrap:balance}
+h1 span{color:var(--gold)}
+.lead{margin:6px 0 0;color:var(--muted);line-height:1.6;max-width:62ch}
+.types{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.types li{background:var(--ink2);border-radius:12px;padding:12px 14px;line-height:1.5;font-size:15px}
+.types b{font-family:var(--display);font-weight:400;color:var(--gold);margin-right:4px}
+.label{font-family:var(--display);font-size:18px;letter-spacing:.02em;margin:0 0 8px}
+.small{font-size:13px;color:var(--muted);margin:0}
+.cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.cat{background:var(--c);color:var(--ink);border-radius:16px;padding:14px 14px 12px;text-align:left;display:grid;gap:2px;min-height:80px;position:relative}
+.cat .n{font-family:var(--display);font-size:22px;line-height:1.1}
+.cat .k{font-size:13px;opacity:.75}
+.cat[aria-pressed="false"]{opacity:.45}
+.cat[aria-pressed="true"]{box-shadow:0 0 0 4px var(--paper)}
+.cat[aria-pressed="true"]::after{content:"✓";position:absolute;right:12px;top:10px;font-family:var(--display);font-size:22px}
+.quick{display:flex;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--ink2);border-radius:999px;padding:10px 18px;font-size:16px;font-variant-numeric:tabular-nums}
+.chip[aria-pressed="true"]{background:var(--gold);color:var(--ink)}
+.start{background:var(--gold);color:var(--ink);font-family:var(--display);font-size:28px;border-radius:18px;padding:16px;width:100%}
+.start:disabled{opacity:.4;cursor:default}
+.link{background:none;color:var(--muted);text-decoration:underline;padding:0;font-size:13px}
+
+/* play */
+#play{min-height:100%;max-width:640px;margin:0 auto;padding-block:14px 24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
+.quit{background:var(--ink2);border-radius:999px;padding:6px 14px;font-size:15px;font-family:var(--body)}
+.prog{height:8px;background:var(--ink2);border-radius:99px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
+.qcard{background:var(--c,#7cc8ff);color:var(--ink);border-radius:24px;padding:22px 18px;min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;position:relative;overflow:hidden}
+.tag{font-family:var(--display);font-size:16px;background:rgba(27,31,58,.12);border-radius:999px;padding:4px 12px}
+.prompt{font-family:var(--display);line-height:1.2;text-wrap:balance;word-break:keep-all;margin:0}
+.prompt.cho{font-size:clamp(56px,18vw,96px);letter-spacing:.08em}
+.prompt.text{font-size:clamp(26px,7vw,40px)}
+.ask{font-size:17px;opacity:.8;margin:0}
+.tbar{position:absolute;left:0;bottom:0;height:7px;background:rgba(27,31,58,.35);width:100%}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ch{background:var(--ink2);border-radius:16px;padding:18px 10px;font-family:var(--display);font-size:clamp(20px,5.5vw,26px);line-height:1.2;word-break:keep-all;min-height:72px;transition:background .15s,opacity .15s}
+.ch:hover:not(:disabled){background:var(--ink3)}
+.ch:disabled{cursor:default}
+.ch.ok{background:var(--ok);color:#fff}
+.ch.bad{background:var(--bad);color:#fff}
+.ch.dim{opacity:.3}
+.tools{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.hint{background:var(--ink2);border-radius:999px;padding:8px 16px;font-size:15px}
+.hint:disabled{opacity:.35;cursor:default}
+.combo{font-family:var(--display);color:var(--gold);font-size:18px}
+.msg{font-family:var(--display);font-size:22px;text-align:center;min-height:28px;margin:0}
+.msg.ok{color:var(--ok)} .msg.bad{color:var(--bad)}
+
+/* result */
+.score{font-family:var(--display);font-size:clamp(60px,18vw,110px);line-height:1;color:var(--gold);font-variant-numeric:tabular-nums}
+.score small{font-size:.32em;color:var(--paper);margin-left:8px}
+.comment{font-size:18px;margin:6px 0 0}
+.review{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.review li{background:var(--ink2);border-radius:12px;padding:12px 14px;display:grid;gap:4px;border-left:6px solid var(--c)}
+.review .q{color:var(--muted);font-size:15px;line-height:1.4}
+.review .a{font-family:var(--display);font-size:20px}
+.review .a s{color:var(--bad);opacity:.8;margin-right:8px;font-size:16px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ghost{background:var(--ink2);border-radius:18px;padding:16px;font-family:var(--display);font-size:22px}
+@keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.03)}100%{transform:scale(1)}}
+.qcard.in{animation:pop .25s ease-out}
+@media (prefers-reduced-motion:reduce){.qcard.in{animation:none}.prog i,.ch{transition:none}}
+</style>
+
+<main id="menu" class="wrap">
+  <header>
+    <h1>낱말 퀴즈 <span>풀기</span></h1>
+    <p class="lead">머리 위 낱말 퀴즈의 카드로 혼자 푸는 4지선다 퀴즈예요. 보기 중 정답을 톡 누르면 돼요.</p>
+  </header>
+  <ul class="types">
+    <li><b>초성</b>동물·음식 같은 장르는 초성(ㄱㄹ → 기린)을 보고 맞혀요.</li>
+    <li><b>수도</b>"프랑스의 수도는?"처럼 나라를 보고 수도를 골라요.</li>
+    <li><b>넌센스</b>"왕이 넘어지면?" 같은 문제의 답을 골라요.</li>
+  </ul>
+  <section>
+    <p class="label">장르 고르기 <span class="small">(여러 개 고르면 섞여서 나와요)</span></p>
+    <div class="quick" style="margin-bottom:8px"><button class="link" id="allBtn">전체 선택</button><button class="link" id="noneBtn">전체 해제</button></div>
+    <div class="cats" id="cats"></div>
+  </section>
+  <section>
+    <p class="label">문제 수</p>
+    <div class="row" id="counts"></div>
+  </section>
+  <section>
+    <p class="label">문제마다 제한 시간</p>
+    <div class="row" id="limits"></div>
+  </section>
+  <button class="start" id="startBtn">시작하기</button>
+  <p class="small">한 번 나온 문제는 그 장르를 다 풀 때까지 다시 나오지 않아요. 한 판에 반반 힌트(보기 2개 지우기)를 3번 쓸 수 있어요. <button class="link" id="resetBtn">나온 문제 기록 지우기</button></p>
+</main>
+
+<section id="play" hidden>
+  <div class="bar"><button class="quit" id="quitBtn">그만하기</button><span id="qno">1 / 10</span><span id="sc">0점</span></div>
+  <div class="prog"><i id="pg"></i></div>
+  <div class="qcard" id="qcard">
+    <span class="tag" id="tag">동물</span>
+    <p class="prompt cho" id="prompt"></p>
+    <p class="ask" id="ask"></p>
+    <div class="tbar" id="tbar" hidden></div>
+  </div>
+  <div class="choices" id="choices"></div>
+  <p class="msg" id="msg" aria-live="polite"></p>
+  <div class="tools"><button class="hint" id="hintBtn">반반 힌트 3</button><span class="combo" id="combo"></span></div>
+</section>
+
+<section id="result" class="wrap" hidden>
+  <p class="label" id="rcat"></p>
+  <div><div class="score" id="rscore">0<small>/ 10</small></div><p class="comment" id="rcomment"></p></div>
+  <div class="btns"><button class="start" id="againBtn">한 판 더</button><button class="ghost" id="homeBtn">장르 바꾸기</button></div>
+  <section id="rwrap"><p class="label">틀린 문제 다시 보기</p><ul class="review" id="review"></ul></section>
+</section>
+
+<script>
+const W = s => s.trim().split(/\s+/).map(w=>({w:w.replace(/_/g,' ')}));
+const P = (s,fmt) => s.trim().split('\n').map(l=>{const [a,b]=l.split('|').map(x=>x.trim());return fmt(a,b);});
+const CATS = [
+ {id:'animal',name:'동물',c:'#ffb84d',items:W(`기린 펭귄 캥거루 문어 고슴도치 판다 악어 낙타 코끼리 사자 호랑이 얼룩말 하마 코뿔소 원숭이 고릴라 북극곰 여우 늑대 너구리 다람쥐 토끼 거북이 달팽이 개구리 뱀 독수리 부엉이 앵무새 공작새 타조 홍학 닭 오리 거위 돼지 소 말 양 염소 강아지 고양이 햄스터 고래 상어 돌고래 해파리 오징어 꽃게 불가사리 해마 수달 비버 박쥐 두더지 카멜레온 나무늘보 미어캣 알파카 치타 표범 하이에나 사슴 순록 물개 개미 꿀벌 나비 잠자리 무당벌레 매미 거미 모기 반딧불이 사마귀 장수풍뎅이 공룡 청개구리 까치 참새 비둘기 펠리컨 코알라 라쿤 스컹크 오랑우탄 바다거북`)},
+ {id:'fruit',name:'과일·채소',c:'#8fe388',items:W(`수박 파인애플 바나나 복숭아 키위 망고 귤 체리 사과 배 포도 딸기 참외 멜론 감 레몬 자몽 블루베리 석류 코코넛 두리안 아보카도 무화과 자두 살구 대추 밤 용과 오렌지 라임 토마토 방울토마토 당근 오이 감자 고구마 양파 마늘 대파 배추 무 호박 가지 브로콜리 시금치 옥수수 고추 피망 파프리카 버섯 콩나물 상추 양배추 연근 우엉 생강 깻잎 완두콩 땅콩 도토리 샤인머스캣 곶감 한라봉 산딸기 매실 오디 비트 셀러리`)},
+ {id:'food',name:'음식',c:'#ff8fa3',items:W(`김치찌개 된장찌개 비빔밥 불고기 떡볶이 김밥 라면 짜장면 짬뽕 탕수육 치킨 피자 햄버거 스파게티 초밥 돈가스 우동 냉면 삼겹살 갈비 삼계탕 순대 어묵 붕어빵 호떡 팥빙수 아이스크림 케이크 도넛 마카롱 쿠키 샌드위치 핫도그 감자튀김 팝콘 솜사탕 떡국 송편 잡채 만두 김치 계란말이 카레 오므라이스 볶음밥 미역국 와플 팬케이크 젤리 초콜릿 사탕 츄러스 식혜 우유 주스 컵라면 누룽지 군고구마 약과 김 샤브샤브 타코 쌀국수 닭갈비 막국수 떡꼬치 계란프라이 주먹밥 찐빵 토스트 시리얼 요구르트 수제비 칼국수 비빔국수 부침개 해물파전 감자탕 마라탕 탕후루 소떡소떡`)},
+ {id:'capital',name:'나라·수도',c:'#7cc8ff',items:P(`서울|대한민국
+도쿄|일본
+베이징|중국
+워싱턴_D.C.|미국
+런던|영국
+파리|프랑스
+베를린|독일
+로마|이탈리아
+마드리드|스페인
+모스크바|러시아
+오타와|캐나다
+캔버라|호주
+카이로|이집트
+방콕|태국
+하노이|베트남
+뉴델리|인도
+브라질리아|브라질
+부에노스아이레스|아르헨티나
+멕시코시티|멕시코
+앙카라|튀르키예
+아테네|그리스
+암스테르담|네덜란드
+브뤼셀|벨기에
+베른|스위스
+빈|오스트리아
+스톡홀름|스웨덴
+오슬로|노르웨이
+헬싱키|핀란드
+코펜하겐|덴마크
+리스본|포르투갈
+바르샤바|폴란드
+프라하|체코
+부다페스트|헝가리
+더블린|아일랜드
+마닐라|필리핀
+자카르타|인도네시아
+쿠알라룸푸르|말레이시아
+싱가포르|싱가포르
+울란바토르|몽골
+리야드|사우디아라비아
+테헤란|이란
+나이로비|케냐
+웰링턴|뉴질랜드
+산티아고|칠레
+리마|페루
+아바나|쿠바
+키이우|우크라이나
+평양|북한
+타이베이|대만
+아스타나|카자흐스탄
+레이캬비크|아이슬란드
+카트만두|네팔
+도하|카타르
+아부다비|아랍에미리트`,(a,b)=>({w:a.replace(/_/g,' '),s:b}))},
+ {id:'place',name:'세계 명소',c:'#c3a6ff',items:W(`에펠탑 피라미드 만리장성 자유의_여신상 타지마할 콜로세움 피사의_사탑 오페라하우스 빅벤 경복궁 남산타워 석굴암 불국사 한라산 독도 백두산 앙코르와트 마추픽추 나이아가라_폭포 그랜드캐니언 후지산 스톤헨지 모아이_석상 첨성대 숭례문 롯데월드타워 광화문 해운대 남이섬 소양강댐 에베레스트산 아마존 사하라_사막 북극 남극 스핑크스 이순신_장군_동상 청와대 국회의사당 63빌딩 성산일출봉 설악산 우도 수원화성 경주`)},
+ {id:'job',name:'직업',c:'#ffe066',items:W(`소방관 요리사 의사 경찰관 우주비행사 선생님 간호사 약사 치과의사 수의사 변호사 판사 군인 비행기_조종사 승무원 기관사 버스기사 택시기사 택배기사 집배원 농부 어부 목수 미용사 디자이너 화가 가수 배우 개그맨 아나운서 기자 작가 사진작가 프로게이머 유튜버 축구선수 야구선수 과학자 발명가 건축가 프로그래머 마술사 제빵사 바리스타 사육사 경비원 환경미화원 통역사 은행원 대통령 왕 공주 해적 닌자 탐정 경호원 심판 기상캐스터 성우 댄서 피아니스트 지휘자 해녀 광부`)},
+ {id:'thing',name:'물건',c:'#7ee0d3',items:W(`우산 냉장고 칫솔 자전거 안경 시계 연필 지우개 가위 풀 자 공책 책가방 필통 휴대폰 컴퓨터 키보드 마우스 텔레비전 리모컨 선풍기 에어컨 세탁기 전자레인지 밥솥 청소기 드라이기 거울 빗 베개 이불 침대 소파 의자 책상 숟가락 젓가락 포크 컵 냄비 프라이팬 주전자 열쇠 지갑 모자 장갑 목도리 양말 운동화 장화 우비 손전등 건전지 망원경 돋보기 나침반 저금통 풍선 줄넘기 훌라후프 퍼즐 블록 인형 로봇 팽이 연 이어폰 카메라 달력 액자 화분 휴지 수건 비누 치약 샴푸 마스크 체온계 반창고 스테이플러 계산기 탬버린 리코더 실로폰 피아노 기타 북 트라이앵글 하모니카 바이올린`)},
+ {id:'sport',name:'운동·놀이',c:'#ff9e6b',items:W(`축구 야구 농구 배구 탁구 테니스 배드민턴 골프 수영 스키 스노보드 스케이트 피겨스케이팅 쇼트트랙 태권도 유도 씨름 복싱 펜싱 양궁 사격 볼링 당구 마라톤 체조 리듬체조 역도 레슬링 승마 서핑 스카이다이빙 번지점프 클라이밍 줄다리기 이어달리기 피구 술래잡기 숨바꼭질 얼음땡 무궁화_꽃이_피었습니다 제기차기 윷놀이 팽이치기 연날리기 공기놀이 딱지치기 비석치기 가위바위보 끝말잇기 보드게임 컬링 봅슬레이 아이스하키 럭비 핸드볼 카누 줄넘기 그네 미끄럼틀 시소 정글짐 모래놀이 눈싸움 물총놀이 보물찾기 사방치기 고무줄놀이`)},
+ {id:'ride',name:'탈것',c:'#a0e7ff',items:W(`자동차 버스 기차 지하철 KTX 비행기 헬리콥터 배 잠수함 로켓 오토바이 트럭 구급차 소방차 경찰차 택시 포크레인 크레인 트랙터 열기구 케이블카 롤러코스터 회전목마 관람차 유모차 킥보드 스케이트보드 썰매 요트 카약 우주선 비행선 마차 인력거 레미콘 견인차 덤프트럭 캠핑카 스쿨버스 모노레일 전동휠 오리배 뗏목 바이킹 범퍼카 탱크 쓰레기차 사다리차 제트스키`)},
+ {id:'nature',name:'자연·우주',c:'#9fd8a6',items:W(`무지개 번개 천둥 태풍 눈사람 고드름 안개 이슬 우박 소나기 장마 홍수 지진 화산 폭포 동굴 사막 오아시스 빙하 바다 파도 섬 산 강 호수 숲 정글 해 달 별 은하수 별똥별 일식 블랙홀 지구 화성 토성 목성 노을 일출 오로라 구름 바람 봄 여름 가을 겨울 단풍 벚꽃 해바라기 장미 민들레 선인장 소나무 대나무 개나리 진달래 무궁화 네잎클로버 보름달 초승달 북극성 우주 외계인 운석 갯벌 모래사장 계곡`)},
+ {id:'nonsense',name:'넌센스',c:'#ff7ad9',items:P(`천도복숭아|세상에서 가장 뜨거운 과일은?
+킹콩|왕이 넘어지면?
+다이아몬드|아몬드가 죽으면?
+풋사과|사과가 웃으면?
+언덕|오리가 얼면?
+개인지도|개가 사람을 가르치면?
+당기소|미소의 반대말은?
+후다닥|가장 빠른 닭은?
+인도|차도가 없는 나라는?
+추적 60분|비가 한 시간 동안 내리면?
+피자|다리미가 좋아하는 음식은?
+눈물|눈이 녹으면?
+이쑤시개|고기 먹을 때 따라오는 개는?
+바나나킥|바나나가 웃으면?
+딸기시럽|딸기가 직장을 잃으면?
+로딩중|가장 지루한 중학교는?
+궁시렁궁시렁|왕이 궁에 들어가기 싫을 때 하는 말은?
+글로벌|반성문을 영어로 하면?
+카톡|자동차를 톡 치면?
+주근깨|깨가 죽으면?
+불고기|물고기의 반대말은?
+멕시코|세상에서 가장 큰 코는?
+자원봉사자|세상에서 가장 착한 사자는?
+무사|무가 네 개 있으면?
+검정색|칼이 정색하면?
+아야|우유가 넘어지면?
+무지개|하늘에 뜨는 개는?
+날개|날아다니는 개는?
+베개|머리에 베는 개는?
+썰렁해|세상에서 가장 차가운 바다는?
+콜로세움|전화로 세운 건물은?
+맘마미아|엄마가 길을 잃으면?
+이별|가장 슬픈 별은?
+눈 깜짝할 새|가장 빠른 새는?
+타이어|귀가 불타면?
+신발끈|신이 화나면?
+보석바|도둑이 가장 좋아하는 아이스크림은?
+십구만|세상에서 가장 쉬운 숫자는?
+사이다|사이좋게 다 마시는 음료는?
+오리무중|오리가 길을 잃으면?
+팝콘|옥수수가 깜짝 놀라면?
+치즈|사진 찍을 때 먹는 음식은?
+소화기|불이 가장 무서워하는 기계는?`,(a,b)=>({w:a,s:b}))}
+];
+// dedupe words inside each category (e.g. 줄넘기 appears in two lists, fine across categories)
+CATS.forEach(c=>{const seen=new Set();c.items=c.items.filter(it=>!seen.has(it.w)&&seen.add(it.w));});
+
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const cho=s=>[...s].map(ch=>{const k=ch.charCodeAt(0)-0xAC00;return k>=0&&k<11172?CHO[Math.floor(k/588)]:ch}).join('');
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const $=id=>document.getElementById(id);
+
+const COUNTS=[10,20,30], LIMITS=[0,10,20];
+let sel=new Set(CATS.map(c=>c.id)), count=10, limit=0;
+try{const s=JSON.parse(localStorage.getItem('qz_pref')||'null');if(s){const f=(s.sel||[]).filter(i=>CATS.some(c=>c.id===i));if(f.length)sel=new Set(f);if(COUNTS.includes(s.count))count=s.count;if(LIMITS.includes(s.limit))limit=s.limit;}}catch(e){}
+const savePref=()=>{try{localStorage.setItem('qz_pref',JSON.stringify({sel:[...sel],count,limit}))}catch(e){}};
+let used={};try{used=JSON.parse(localStorage.getItem('qz_used')||'{}')}catch(e){}
+const saveUsed=()=>{try{localStorage.setItem('qz_used',JSON.stringify(used))}catch(e){}};
+
+function drawMenu(){
+  $('cats').innerHTML=CATS.map(c=>`<button class="cat" style="--c:${c.c}" data-id="${c.id}" aria-pressed="${sel.has(c.id)}"><span class="n">${c.name}</span><span class="k">${c.items.length}문제</span></button>`).join('');
+  $('counts').innerHTML=COUNTS.map(n=>`<button class="chip" data-n="${n}" aria-pressed="${n===count}">${n}문제</button>`).join('');
+  $('limits').innerHTML=LIMITS.map(t=>`<button class="chip" data-t="${t}" aria-pressed="${t===limit}">${t?t+'초':'시간 제한 없음'}</button>`).join('');
+  $('startBtn').disabled=!sel.size;
+  $('startBtn').textContent=sel.size?`시작하기 · ${count}문제`:'장르를 골라 주세요';
+}
+$('cats').onclick=e=>{const b=e.target.closest('.cat');if(!b)return;const id=b.dataset.id;sel.has(id)?sel.delete(id):sel.add(id);savePref();drawMenu();};
+$('counts').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;count=+b.dataset.n;savePref();drawMenu();};
+$('limits').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;limit=+b.dataset.t;savePref();drawMenu();};
+$('allBtn').onclick=()=>{sel=new Set(CATS.map(c=>c.id));savePref();drawMenu();};
+$('noneBtn').onclick=()=>{sel.clear();savePref();drawMenu();};
+$('resetBtn').onclick=()=>{used={};saveUsed();$('resetBtn').textContent='지웠어요';};
+
+// pick next unused card from the selected genres
+function drawCard(seen){
+  const ids=[...sel];
+  for(let t=0;t<2;t++){
+    const pool=[];
+    ids.forEach(id=>{const c=CATS.find(x=>x.id===id);const u=new Set(used[id]||[]);c.items.forEach(it=>{if(!u.has(it.w)&&!seen.has(id+it.w))pool.push([c,it])});});
+    if(pool.length){const [c,it]=pool[Math.random()*pool.length|0];(used[c.id]=used[c.id]||[]).push(it.w);saveUsed();seen.add(c.id+it.w);return [c,it];}
+    ids.forEach(id=>used[id]=[]);
+  }
+  return null;
+}
+function makeQ(c,it){
+  const ans=it.w;
+  let type,prompt,ask;
+  if(c.id==='capital'){type='text';prompt=`${it.s}의 수도는?`;ask='나라의 수도를 골라요';}
+  else if(c.id==='nonsense'){type='text';prompt=it.s;ask='넌센스! 답을 골라요';}
+  else{type='cho';prompt=cho(ans);ask=`어떤 ${c.name}일까요?`;}
+  let others=c.items.filter(o=>o.w!==ans);
+  if(type==='cho') others=others.filter(o=>cho(o.w)!==prompt);
+  const L=ans.length;
+  shuffle(others).sort((a,b)=>Math.abs(a.w.length-L)-Math.abs(b.w.length-L));
+  const wrong=shuffle(others.slice(0,8)).slice(0,3).map(o=>o.w);
+  return {c,ans,type,prompt,ask,opts:shuffle([ans,...wrong])};
+}
+
+// sound + vibration
+let ac;
+function beep(f,d=.12,type='sine'){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.22,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+let G=null, tmo=null, nxt=null;
+function show(v){['menu','play','result'].forEach(x=>$(x).hidden=x!==v);window.scrollTo(0,0);}
+function start(){
+  G={qs:[],i:0,score:0,combo:0,best:0,hints:3,log:[],seen:new Set(),locked:false};
+  for(let k=0;k<count;k++){const d=drawCard(G.seen);if(!d)break;G.qs.push(makeQ(...d));}
+  show('play');ask();
+}
+function ask(){
+  clearTimeout(tmo);clearTimeout(nxt);
+  const q=G.qs[G.i];G.locked=false;
+  $('qno').textContent=`${G.i+1} / ${G.qs.length}`;
+  $('sc').textContent=`${G.score}점`;
+  $('pg').style.width=(G.i/G.qs.length*100)+'%';
+  const card=$('qcard');card.style.setProperty('--c',q.c.c);card.classList.remove('in');void card.offsetWidth;card.classList.add('in');
+  $('tag').textContent=q.c.name;
+  $('prompt').className='prompt '+q.type;$('prompt').textContent=q.prompt;
+  $('ask').textContent=q.ask;
+  $('choices').innerHTML=q.opts.map((o,k)=>`<button class="ch" data-k="${k}">${esc(o)}</button>`).join('');
+  $('msg').textContent='';$('msg').className='msg';
+  $('hintBtn').textContent=`반반 힌트 ${G.hints}`;$('hintBtn').disabled=!G.hints;
+  $('combo').textContent=G.combo>=2?`${G.combo}연속 정답!`:'';
+  const tb=$('tbar');
+  if(limit){
+    tb.hidden=false;tb.style.transition='none';tb.style.width='100%';void tb.offsetWidth;
+    tb.style.transition=`width ${limit}s linear`;tb.style.width='0%';
+    tmo=setTimeout(()=>answer(-1),limit*1000);
+  }else tb.hidden=true;
+}
+function answer(k){
+  if(G.locked)return;G.locked=true;clearTimeout(tmo);
+  const q=G.qs[G.i];const btns=[...$('choices').children];
+  const right=q.opts.indexOf(q.ans);
+  btns.forEach(b=>b.disabled=true);
+  const tb=$('tbar');const w=getComputedStyle(tb).width;tb.style.transition='none';tb.style.width=w;
+  const ok=k===right;
+  btns[right].classList.add('ok');
+  if(ok){
+    G.score++;G.combo++;G.best=Math.max(G.best,G.combo);
+    $('msg').textContent=G.combo>=3?`정답! ${G.combo}연속`:'정답!';$('msg').className='msg ok';
+    beep(880);setTimeout(()=>beep(1320,.15),90);buzz(30);
+  }else{
+    G.combo=0;
+    if(k>=0)btns[k].classList.add('bad');
+    btns.forEach((b,i)=>{if(i!==right&&i!==k)b.classList.add('dim')});
+    $('msg').textContent=k<0?`시간 끝! 정답은 ${q.ans}`:`아쉬워요! 정답은 ${q.ans}`;$('msg').className='msg bad';
+    beep(220,.25,'square');buzz([60,40,60]);
+    G.log.push({q,pick:k>=0?q.opts[k]:null});
+  }
+  $('sc').textContent=`${G.score}점`;
+  nxt=setTimeout(next,ok?900:1900);
+}
+function next(){G.i++;if(G.i>=G.qs.length)finish();else ask();}
+function finish(){
+  clearTimeout(tmo);clearTimeout(nxt);
+  const n=G.qs.length,s=G.score,pct=n?s/n:0;
+  $('rcat').textContent=[...sel].map(id=>CATS.find(c=>c.id===id).name).join(' · ');
+  $('rscore').innerHTML=`${s}<small>/ ${n} 맞힘</small>`;
+  $('rcomment').textContent=(pct===1?'만점! 퀴즈 박사예요.':pct>=.8?'아주 잘했어요!':pct>=.5?'좋아요, 조금만 더!':'틀린 문제를 보고 다시 도전해 봐요.')+(G.best>=3?` 최고 ${G.best}연속 정답.`:'');
+  $('rwrap').hidden=!G.log.length;
+  $('review').innerHTML=G.log.map(({q,pick})=>`<li style="--c:${q.c.c}"><span class="q">${esc(q.c.name)} · ${esc(q.prompt)}</span><span class="a">${pick?`<s>${esc(pick)}</s>`:''}${esc(q.ans)}</span></li>`).join('');
+  show('result');
+}
+function useHint(){
+  if(G.locked||!G.hints)return;
+  const q=G.qs[G.i];const btns=[...$('choices').children];
+  const wrong=btns.filter((b,i)=>q.opts[i]!==q.ans&&!b.disabled);
+  if(wrong.length<3)return;
+  shuffle(wrong).slice(0,2).forEach(b=>{b.disabled=true;b.classList.add('dim')});
+  G.hints--;$('hintBtn').textContent=`반반 힌트 ${G.hints}`;$('hintBtn').disabled=true;
+}
+$('choices').onclick=e=>{const b=e.target.closest('.ch');if(b&&!b.disabled)answer(+b.dataset.k);};
+$('hintBtn').onclick=useHint;
+$('quitBtn').onclick=()=>{G.qs=G.qs.slice(0,G.i+(G.locked?1:0));finish();};
+$('startBtn').onclick=start;
+$('againBtn').onclick=start;
+$('homeBtn').onclick=()=>{show('menu');drawMenu();};
+document.addEventListener('keydown',e=>{if($('play').hidden)return;const n=+e.key;if(n>=1&&n<=4){const b=$('choices').children[n-1];if(b&&!b.disabled)answer(n-1);}});
+drawMenu();
+</script>
+
+</body></html>

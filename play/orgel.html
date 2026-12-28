@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오르골 미로</title>
+<meta name="claude:search" content="노래 박자에 맞춰서만 한 칸씩 움직일 수 있는 리듬 미로 탈출 게임. 오르골 상자 안 상아색 미로에서 음표 캐릭터를 몰아 노래가 끝나기 전에 출구로 나가야 하고, 박자를 놓치면 하트를 잃는다. 마디마다 열리고 닫히는 문, 단계별로 빨라지는 템포가 있는 리듬 게임과 미로 게임의 결합.">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 장난스럽고 따뜻한 오르골 소리
+   IDEA: 태엽을 감으면 노래가 흐르는 나무 오르골 상자 속 미로
+   PICTURE: 나무 테두리 안 상아색 미로판, 박자마다 숨 쉬듯 빛나는 테두리
+   COLOUR and TYPE: 와인빛 배경, 상아 미로, 금빛 포인트, 청록 열린 문 / Gowun Batang + Gowun Dodum
+   LAYOUT: 상태줄, 미로판이 주인공, 아래 방향 패드와 안내 */
+:root{color-scheme:dark;--bg:#4a1322;--deep:#2b0a14;--ink:#fbf3e4;--mute:#d9b9b0;--gold:#f2b544;--teal:#3fb9a6;--wood:#7a4524}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(110% 70% at 50% 0%,#6b1f2e,var(--bg) 50%,var(--deep));color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+header{max-width:680px;margin:0 auto;padding:20px 16px 8px;display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1{font:700 clamp(28px,5vw,40px)/1.05 "Gowun Batang",serif;margin:0}
+.stat{display:flex;gap:16px;font-size:15px;color:var(--mute);flex-wrap:wrap}
+.stat b{color:var(--ink);font-family:"Gowun Batang",serif}
+.box{max-width:680px;margin:0 auto;padding:0 12px}
+.frame{position:relative;padding:14px;border-radius:20px;background:linear-gradient(145deg,#9a5a30,var(--wood) 45%,#4e2a14);box-shadow:inset 0 2px 0 #c98a55,0 24px 50px -18px #000;transition:box-shadow .08s}
+.frame.pulse{box-shadow:inset 0 2px 0 #c98a55,0 24px 50px -18px #000,0 0 0 4px var(--gold),0 0 40px var(--gold)}
+.board{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#f6efe0}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.bar{height:8px;border-radius:9px;background:#00000040;margin:10px 2px 0;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--gold),#ffd98a)}
+.judge{position:absolute;left:0;right:0;top:40%;text-align:center;font:700 clamp(28px,7vw,44px) "Gowun Batang",serif;pointer-events:none;opacity:0;text-shadow:0 3px 0 #0005}
+.judge.show{animation:pop .5s ease-out}
+@keyframes pop{0%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(1) translateY(-14px)}}
+.over{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;background:#2b0a14d9;border-radius:10px}
+.over.hide{display:none}
+.over h2{font:700 clamp(24px,5vw,34px)/1.15 "Gowun Batang",serif;margin:0 0 8px}
+.over p{color:var(--mute);margin:0 auto 16px;max-width:34ch}
+.big{font:700 48px/1 "Gowun Batang",serif;color:var(--gold);margin:4px 0 12px}
+button{font:700 18px "Gowun Batang",serif;min-height:48px;padding:0 26px;border-radius:999px;border:0;background:var(--gold);color:#3a1a00;cursor:pointer;box-shadow:0 5px 0 #a8741f}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #a8741f}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pad{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,56px);gap:8px;justify-content:center;margin:16px 0 4px}
+.pad button{padding:0;font-size:22px;border-radius:14px;background:#fbf3e4;color:#4a1322;box-shadow:0 4px 0 #b79f86;touch-action:manipulation}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .d{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+.help{max-width:680px;margin:0 auto;padding:10px 16px 32px;color:var(--mute);font-size:15px;display:grid;gap:6px}
+.help b{color:var(--ink)}
+.cal{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cal input{width:180px;accent-color:var(--gold)}
+@media (prefers-reduced-motion:reduce){.judge.show{animation:none;opacity:1}.frame{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>오르골 미로</h1>
+  <div class="stat"><span>단계 <b id="lv">1</b></span><span>점수 <b id="sc">0</b></span><span>콤보 <b id="cb">0</b></span><span id="hp" style="color:var(--gold)"></span></div>
+</header>
+<div class="box">
+  <div class="frame" id="frame">
+    <div class="board" id="board">
+      <canvas id="c"></canvas>
+      <div class="judge" id="judge"></div>
+      <div class="over" id="over"><div id="card">
+        <h2>태엽을 감아 볼까요?</h2>
+        <p>음표는 <b>박자에 맞춰서만</b> 한 칸 움직여요. 노래가 끝나기 전에 금빛 출구로 탈출하세요. 박자를 놓치면 하트가 줄어요.</p>
+        <button id="go">노래 시작</button>
+      </div></div>
+    </div>
+    <div class="bar" title="노래 진행"><i id="prog"></i></div>
+  </div>
+  <div class="pad" aria-label="방향 버튼">
+    <button class="u" data-d="0,-1" aria-label="위">▲</button>
+    <button class="l" data-d="-1,0" aria-label="왼쪽">◀</button>
+    <button class="d" data-d="0,1" aria-label="아래">▼</button>
+    <button class="r" data-d="1,0" aria-label="오른쪽">▶</button>
+  </div>
+</div>
+<section class="help">
+  <div><b>조작</b> — 방향키 또는 WASD, 화면의 방향 버튼. 테두리가 반짝이는 순간에 누르세요.</div>
+  <div><b>문</b> — 청록 문은 지금 열려 있고, 붉은 문은 닫혀 있어요. 마디(4박)마다 바뀌어요.</div>
+  <div><b>판정</b> — 완벽 30점, 좋아 15점, 콤보가 쌓일수록 더 많이. 남은 박자는 탈출 보너스가 돼요.</div>
+  <div class="cal"><b>박자 보정</b><input type="range" id="cal" min="-150" max="150" step="10" value="0"><span id="calv">0ms</span><span>— 자꾸 늦거나 빠르게 판정되면 조절하세요.</span></div>
+</section>
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('c'),ctx=cv.getContext('2d'),board=$('board');
+let W=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=board.clientWidth;cv.width=W*DPR;cv.height=W*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+const ro=new ResizeObserver(resize);ro.observe(board);resize();
+
+let cal=0;try{cal=+localStorage.getItem('omaze-cal')||0}catch(e){}
+$('cal').value=cal;$('calv').textContent=cal+'ms';
+$('cal').oninput=e=>{cal=+e.target.value;$('calv').textContent=cal+'ms';try{localStorage.setItem('omaze-cal',cal)}catch(_){}};
+
+// ---------- maze ----------
+function makeMaze(cw,ch){
+  const GW=cw*2+1,GH=ch*2+1,g=Array.from({length:GH},()=>Array(GW).fill(0));
+  const st=[[0,0]],seen=new Set(['0,0']);g[1][1]=1;
+  while(st.length){
+    const [x,y]=st[st.length-1];
+    const n=[[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>[x+dx,y+dy,dx,dy]).filter(([a,b])=>a>=0&&b>=0&&a<cw&&b<ch&&!seen.has(a+','+b));
+    if(!n.length){st.pop();continue}
+    const [a,b,dx,dy]=n[Math.random()*n.length|0];
+    g[y*2+1+dy][x*2+1+dx]=1;g[b*2+1][a*2+1]=1;seen.add(a+','+b);st.push([a,b]);
+  }
+  // a few extra openings so there's more than one way
+  for(let i=0;i<cw*ch*.08;i++){const x=1+(Math.random()*(GW-2)|0),y=1+(Math.random()*(GH-2)|0);if((x+y)%2===1&&g[y][x]===0)g[y][x]=1}
+  return{g,GW,GH};
+}
+function bfs(g,sx,sy,ex,ey){
+  const H=g.length,Wd=g[0].length,d=Array.from({length:H},()=>Array(Wd).fill(-1)),q=[[sx,sy]];d[sy][sx]=0;
+  while(q.length){const[x,y]=q.shift();for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=y+dy;if(g[b]&&g[b][a]&&d[b][a]<0){d[b][a]=d[y][x]+1;q.push([a,b])}}}
+  return d[ey][ex];
+}
+
+// ---------- music ----------
+let ac=null,sched=null,t0=0,spb=.6,nextBeat=0,totalBeats=64,master=null;
+const chords=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]]; // Am F C G
+let melody=[];
+const hz=m=>440*2**((m-69)/12);
+function tone(t,f,dur,type,vol){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g).connect(master);o.start(t);o.stop(t+dur+.02)}
+function kick(t,v){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(40,t+.12);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(master);o.start(t);o.stop(t+.2)}
+let noiseBuf=null;
+function hat(t,v,len){const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=noiseBuf;f.type='highpass';f.frequency.value=len>.1?1500:7000;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+len);s.connect(f).connect(g).connect(master);s.start(t);s.stop(t+len+.02)}
+function makeMelody(){melody=[];for(let bar=0;bar<4;bar++){const c=chords[bar];for(let i=0;i<8;i++){melody.push(Math.random()<.22?null:c[(Math.random()*3)|0]+12+(Math.random()<.25?12:0))}}}
+function playBeat(b,t){
+  if(b>=totalBeats)return;
+  const bar=Math.floor(b/4)%4,pos=b%4,c=chords[bar],left=totalBeats-b;
+  kick(t,pos===0?.9:.6);
+  if(pos===1||pos===3)hat(t,.25,.14);
+  hat(t+spb/2,.12,.04);
+  if(pos===0||pos===2)tone(t,hz(c[0]-12),spb*1.8,'triangle',.28);
+  for(const k of[0,1]){const m=melody[(bar*8+pos*2+k)];if(m)tone(t+k*spb/2,hz(m),spb*.9,'sine',left<=8?.2:.14)}
+  if(left<=8&&pos===0)tone(t,hz(c[2]+24),spb*.4,'square',.04);
+}
+function startMusic(beats,bpm){
+  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();master=ac.createGain();master.gain.value=.5;master.connect(ac.destination);
+    noiseBuf=ac.createBuffer(1,ac.sampleRate*.3,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}
+  ac.resume();makeMelody();
+  spb=60/bpm;totalBeats=beats;t0=ac.currentTime+spb*2;nextBeat=0;
+  clearInterval(sched);
+  sched=setInterval(()=>{while(nextBeat<totalBeats&&t0+nextBeat*spb<ac.currentTime+.12){playBeat(nextBeat,t0+nextBeat*spb);nextBeat++}},25);
+}
+function stopMusic(){clearInterval(sched)}
+const now=()=>ac.currentTime-(ac.outputLatency||ac.baseLatency||0)-cal/1000;
+
+// ---------- game ----------
+let G=null,state='menu',score=0,hearts=5,combo=0,level=1,lastBeatMoved=-9,pulseBeat=-1;
+function setupLevel(){
+  const n=Math.min(13,4+level*1.5|0),bpm=Math.min(150,92+level*8);
+  const m=makeMaze(n,n);m.px=1;m.py=1;m.ex=m.GW-2;m.ey=m.GH-2;
+  m.gates=[];
+  const cand=[];for(let y=1;y<m.GH-1;y++)for(let x=1;x<m.GW-1;x++){if(!m.g[y][x]||(x<4&&y<4)||(x>m.GW-5&&y>m.GH-5))continue;const h=m.g[y][x-1]&&m.g[y][x+1]&&!m.g[y-1][x]&&!m.g[y+1][x],v=m.g[y-1][x]&&m.g[y+1][x]&&!m.g[y][x-1]&&!m.g[y][x+1];if(h||v)cand.push([x,y])}
+  for(let i=0;i<Math.min(cand.length,level*2-1);i++){const k=Math.random()*cand.length|0;const[x,y]=cand.splice(k,1)[0];m.gates.push({x,y,ph:i%2})}
+  const L=bfs(m.g,1,1,m.ex,m.ey);
+  const beats=Math.ceil((L*1.35+8+m.gates.length*3)/8)*8;
+  m.trail=[];G=m;lastBeatMoved=-9;
+  startMusic(beats,bpm);state='play';hide();
+  $('lv').textContent=level;
+}
+const gateOpen=(gt,b)=>(Math.floor(Math.max(0,b)/4)+gt.ph)%2===0;
+function curBeat(){return(now()-t0)/spb}
+function flash(txt,col){const j=$('judge');j.textContent=txt;j.style.color=col;j.classList.remove('show');void j.offsetWidth;j.classList.add('show')}
+function hud(){$('sc').textContent=score;$('cb').textContent=combo;$('hp').textContent='♥'.repeat(hearts)+'♡'.repeat(Math.max(0,5-hearts))}
+function miss(why){combo=0;hearts--;flash(why,'#ff8a8a');hud();if(hearts<=0)end(false)}
+function move(dx,dy){
+  if(state!=='play')return;
+  const bf=curBeat(),b=Math.round(bf),off=Math.abs(bf-b)*spb;
+  if(b<0)return;
+  if(off>.15)return miss('빗나감');
+  if(b===lastBeatMoved)return miss('한 박에 한 걸음!');
+  lastBeatMoved=b;
+  const nx=G.px+dx,ny=G.py+dy;
+  const gt=G.gates.find(q=>q.x===nx&&q.y===ny);
+  if(!G.g[ny]||!G.g[ny][nx]){combo=0;flash('벽!','#ffcf8a');hud();return}
+  if(gt&&!gateOpen(gt,b)){combo=0;flash('문이 닫혔어요','#ffcf8a');hud();return}
+  G.trail.push([G.px,G.py,performance.now()]);if(G.trail.length>12)G.trail.shift();
+  G.px=nx;G.py=ny;combo++;
+  const perfect=off<.07,gain=(perfect?30:15)*(1+Math.min(10,combo)/5)|0;score+=gain;
+  flash(perfect?'완벽!':'좋아!',perfect?'#f2b544':'#8fe3d4');hud();
+  if(nx===G.ex&&ny===G.ey)win();
+}
+function win(){
+  stopMusic();const left=Math.max(0,totalBeats-Math.round(curBeat())),bonus=left*10;score+=bonus;hud();state='clear';
+  show(`<h2>${level}단계 탈출!</h2><div class="big">+${bonus}</div><p>남은 ${left}박이 보너스가 됐어요. 다음 미로는 더 넓고 노래도 빨라져요.</p><button id="go">다음 단계</button>`,()=>{level++;setupLevel()});
+}
+function end(ok){
+  stopMusic();state='over';let best=0;try{best=+localStorage.getItem('omaze-best')||0;if(score>best)localStorage.setItem('omaze-best',score)}catch(e){}
+  show(`<h2>${hearts<=0?'하트를 모두 잃었어요':'노래가 끝났어요'}</h2><div class="big">${score}</div><p>${level}단계까지 왔어요. ${score>best?'새 최고 기록이에요!':'최고 기록 '+best+'점'}</p><button id="go">처음부터</button>`,newGame);
+}
+function newGame(){score=0;hearts=5;combo=0;level=1;hud();setupLevel()}
+function show(html,fn){$('card').innerHTML=html;$('over').classList.remove('hide');$('go').onclick=fn;$('go').focus()}
+function hide(){$('over').classList.add('hide')}
+
+// ---------- draw ----------
+function draw(){
+  requestAnimationFrame(draw);
+  ctx.fillStyle='#f6efe0';ctx.fillRect(0,0,W,W);
+  if(!G){
+    ctx.fillStyle='#e7dcc6';for(let i=0;i<5;i++)ctx.fillRect(W*.1,W*(.3+i*.08),W*.8,2);
+    ctx.fillStyle='#4a1322';ctx.font=`700 ${W*.18}px serif`;ctx.textAlign='center';ctx.fillText('♪',W*.5,W*.52);return;
+  }
+  const bf=state==='play'?curBeat():0,b=Math.floor(bf),ph=bf-b,cs=W/G.GW;
+  if(state==='play'){
+    if(b!==pulseBeat&&b>=0){pulseBeat=b;$('frame').classList.add('pulse');setTimeout(()=>$('frame').classList.remove('pulse'),90)}
+    $('prog').style.width=Math.min(100,Math.max(0,bf/totalBeats*100))+'%';
+    if(bf>=totalBeats+.5)end(false);
+  }
+  // paper lines
+  ctx.fillStyle='#ece2cd';for(let y=0;y<G.GH;y++)ctx.fillRect(0,y*cs+cs*.5,W,1);
+  // walls
+  for(let y=0;y<G.GH;y++)for(let x=0;x<G.GW;x++)if(!G.g[y][x]){
+    ctx.fillStyle='#3a0f1b';ctx.fillRect(x*cs,y*cs,cs+.5,cs+.5);
+    ctx.fillStyle='#6b1f2e';ctx.fillRect(x*cs,y*cs,cs+.5,cs*.22);
+  }
+  // exit
+  const gl=.5+.5*Math.cos(ph*6.28);
+  ctx.fillStyle=`rgba(242,181,68,${.35+gl*.4})`;ctx.fillRect(G.ex*cs+2,G.ey*cs+2,cs-4,cs-4);
+  ctx.fillStyle='#8a5a10';ctx.font=`700 ${cs*.6}px serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('★',G.ex*cs+cs/2,G.ey*cs+cs/2+1);
+  // gates
+  for(const gt of G.gates){
+    const open=gateOpen(gt,b),soon=!open?false:(b%4===3);
+    ctx.fillStyle=open?(soon?'#e7a14a':'#3fb9a6'):'#c0392b';
+    const x=gt.x*cs,y=gt.y*cs,horiz=G.g[gt.y][gt.x-1];
+    if(open){ctx.globalAlpha=.35;ctx.fillRect(x+2,y+2,cs-4,cs-4);ctx.globalAlpha=1;ctx.fillRect(horiz?x+cs*.42:x+2,horiz?y+2:y+cs*.42,horiz?cs*.16:cs-4,horiz?cs-4:cs*.16)}
+    else{for(let i=0;i<3;i++){if(horiz)ctx.fillRect(x+cs*(.18+i*.26),y+2,cs*.14,cs-4);else ctx.fillRect(x+2,y+cs*(.18+i*.26),cs-4,cs*.14)}}
+  }
+  // trail
+  const tnow=performance.now();
+  for(const[tx,ty,tt]of G.trail){const a=Math.max(0,1-(tnow-tt)/1500);if(!a)continue;ctx.globalAlpha=a*.6;ctx.fillStyle='#f2b544';ctx.beginPath();ctx.arc(tx*cs+cs/2,ty*cs+cs/2,cs*.12,0,6.28);ctx.fill()}
+  ctx.globalAlpha=1;
+  // player note, bounces with beat
+  const bounce=Math.sin(Math.min(1,ph)*Math.PI)*cs*.12,px=G.px*cs+cs/2,py=G.py*cs+cs/2-bounce;
+  ctx.fillStyle='#00000022';ctx.beginPath();ctx.ellipse(px,G.py*cs+cs*.85,cs*.3,cs*.08,0,0,6.28);ctx.fill();
+  ctx.fillStyle='#4a1322';ctx.beginPath();ctx.ellipse(px-cs*.05,py+cs*.12,cs*.22,cs*.17,-.4,0,6.28);ctx.fill();
+  ctx.fillRect(px+cs*.12,py-cs*.38,cs*.07,cs*.5);
+  ctx.beginPath();ctx.moveTo(px+cs*.19,py-cs*.38);ctx.quadraticCurveTo(px+cs*.42,py-cs*.25,px+cs*.32,py-cs*.05);ctx.lineWidth=cs*.06;ctx.strokeStyle='#4a1322';ctx.stroke();
+  ctx.fillStyle='#f2b544';ctx.beginPath();ctx.arc(px-cs*.11,py+cs*.08,cs*.04,0,6.28);ctx.fill();
+}
+requestAnimationFrame(draw);
+
+// ---------- input ----------
+const KM={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+addEventListener('keydown',e=>{const d=KM[e.key];if(!d||e.repeat)return;if(state==='play')e.preventDefault();move(...d)});
+for(const bt of document.querySelectorAll('.pad button'))bt.addEventListener('pointerdown',e=>{e.preventDefault();move(...bt.dataset.d.split(',').map(Number))});
+$('go').onclick=newGame;
+hud();
+}
+</script>
+</body>
+</html>

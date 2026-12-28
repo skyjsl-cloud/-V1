@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>가위바위보</title>
+<meta name="claude:search" content="사람끼리 하는 가위바위보 손 가리개 앱. 가위·바위·보 중 하나를 누르면 화면 전체가 가려져 무엇을 골랐는지 알 수 없고, 가려진 화면을 꾹 누르고 있다가 손을 떼는 순간 고른 손이 화면 가득 나타난다. 각자 폰을 들고 동시에 손을 떼서 대결한다. Rock paper scissors hide-and-reveal.">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#2a1d00);--ink:light-dark(#1b1300,#fff4cc);--card:light-dark(#fff,#3d2c06);--red:#ef3e36}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 Jua,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{height:100%;max-width:600px;margin:0 auto;display:flex;flex-direction:column;padding:16px;gap:16px}
+.pick{flex:1;display:flex;flex-direction:column;gap:14px}
+.pick h1{margin:8px 0 0;font-size:clamp(30px,8vw,44px);font-weight:400;text-align:center}
+.pick p{margin:0;text-align:center;font-size:20px;opacity:.7}
+.btns{flex:1;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:14px}
+.btns button{border:0;background:var(--red);color:#fff;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:18px;box-shadow:0 7px 0 #a3211b}
+.btns button:active{transform:translateY(6px);box-shadow:0 1px 0 #a3211b}
+.btns .e{font-size:min(18vw,11vh);line-height:1}
+.btns .t{font-size:clamp(34px,9vw,52px)}
+.cover{position:fixed;inset:0;background:repeating-linear-gradient(45deg,var(--ink) 0 20px,color-mix(in srgb,var(--ink) 85%,var(--bg)) 20px 40px);color:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;touch-action:none}
+.cover b{font-size:min(45vw,36vh);line-height:1;font-weight:400;display:inline-block}
+.cover.on b{animation:shake .3s infinite}
+.cover span{font-size:clamp(28px,8vw,46px)}
+.cover small{font-size:20px;opacity:.85}
+@keyframes shake{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-16px) rotate(-10deg)}}
+.reveal{flex:1;display:flex;flex-direction:column;gap:16px}
+.card{flex:1;background:var(--card);border-radius:32px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.card .e{font-size:min(55vw,42vh);line-height:1;animation:pop .45s}
+.card .t{font-size:clamp(40px,11vw,70px)}
+@keyframes pop{0%{transform:scale(.5)}60%{transform:scale(1.1)}100%{transform:scale(1)}}
+.again{border:0;min-height:72px;border-radius:24px;background:var(--ink);color:var(--bg);font-size:28px}
+</style>
+<div class="app">
+<section class="pick" id="pick">
+<h1>가위바위보</h1>
+<p>하나를 누르면 바로 가려져요</p>
+<div class="btns" id="btns"></div>
+</section>
+<section class="reveal" id="reveal" hidden>
+<div class="card"><div class="e" id="e"></div><div class="t" id="t"></div></div>
+<button class="again" id="again">다시 하기</button>
+</section>
+</div>
+<div class="cover" id="cover" hidden>
+<b>?</b>
+<span id="ch">꾹 누르고 있다가</span>
+<small id="sub">“보!” 할 때 손을 떼세요</small>
+</div>
+<script>
+{
+const H=[{t:'가위',e:'✌️'},{t:'바위',e:'✊'},{t:'보',e:'✋'}];
+const $=id=>document.getElementById(id);
+const pick=$('pick'),cover=$('cover'),reveal=$('reveal'),ch=$('ch'),sub=$('sub');
+$('btns').innerHTML=H.map((h,i)=>`<button data-i="${i}"><span class="e">${h.e}</span><span class="t">${h.t}</span></button>`).join('');
+let choice=null,holding=false,timer=null,armedAt=0;
+const words=['가위…','바위…','보!'];
+
+$('btns').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ choice=H[b.dataset.i];
+ pick.hidden=true;cover.hidden=false;cover.classList.remove('on');
+ ch.textContent='꾹 누르고 있다가';sub.textContent='“보!” 할 때 손을 떼세요';
+ armedAt=Date.now();
+});
+
+function down(e){
+ if(cover.hidden||holding||Date.now()-armedAt<250)return;
+ e.preventDefault();holding=true;
+ try{cover.setPointerCapture(e.pointerId)}catch(_){}
+ cover.classList.add('on');sub.textContent='손을 떼면 공개!';
+ let i=0;ch.textContent=words[0];
+ timer=setInterval(()=>{i=(i+1)%3;ch.textContent=words[i]},450);
+}
+function up(){
+ if(!holding)return;holding=false;clearInterval(timer);
+ cover.hidden=true;reveal.hidden=false;
+ $('e').textContent=choice.e;$('t').textContent=choice.t;
+ const e=$('e');e.style.animation='none';void e.offsetWidth;e.style.animation='';
+ try{navigator.vibrate&&navigator.vibrate(60)}catch(_){}
+}
+cover.addEventListener('pointerdown',down);
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>cover.addEventListener(t,up));
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat&&!cover.hidden)down(e)});
+document.addEventListener('keyup',e=>{if((e.key===' '||e.key==='Enter'))up()});
+$('again').addEventListener('click',()=>{reveal.hidden=true;pick.hidden=false;choice=null});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>등불 강 건너기</title>
+<meta name="claude:search" content="밤의 강을 따라 내려가는 종이배를 좌우로 움직여 떠다니는 등불을 모으고 바위와 소용돌이를 피하는 아케이드 게임. 남색 밤하늘과 금빛 등불이 어우러진 일러스트 화면 안에서 키보드나 터치로 조작한다. 점수, 콤보, 최고 기록이 있는 무한 러너 스타일의 캐주얼 게임.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 고요하고 따뜻한 밤, 동화책 한 장
+   IDEA: 강물에 띄우는 종이 등불 축제
+   PICTURE: 캔버스 전체가 밤의 강, 종이배와 금빛 등불
+   COLOUR and TYPE: 깊은 남색 + 강물 청록 + 등불 금색, Gowun Batang 제목 / Gowun Dodum 본문
+   LAYOUT: 작은 제목 아래 게임 화면이 주인공, 그 아래 조작 안내 */
+:root{color-scheme:dark;--bg:#0b1230;--deep:#060a1f;--ink:#f3ead2;--mute:#a9b0cc;--gold:#ffc35a;--river:#1d5c74}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,#1a2457 0%,var(--bg) 55%,var(--deep) 100%);color:var(--ink);font:16px/1.55 "Gowun Dodum",system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+header{max-width:760px;margin:0 auto;padding:22px 16px 10px;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:700 clamp(28px,5vw,40px)/1.05 "Gowun Batang",serif;margin:0;text-wrap:balance}
+.best{color:var(--mute);font-size:15px;white-space:nowrap}
+.best b{color:var(--gold)}
+.stage{max-width:760px;margin:0 auto;padding:0 12px}
+.frame{position:relative;border-radius:18px;overflow:hidden;background:var(--deep);box-shadow:0 0 0 2px #2b3a78,0 30px 60px -20px #000,0 0 80px -20px #ffc35a44;aspect-ratio:3/4;max-height:78vh;margin:0 auto;touch-action:none;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none;font:700 18px "Gowun Batang",serif;text-shadow:0 2px 6px #000}
+.hud .lives{letter-spacing:2px;color:var(--gold)}
+.over{position:absolute;inset:0;display:grid;place-items:center;background:#060a1fcc;text-align:center;padding:24px;transition:opacity .3s}
+.over.hide{opacity:0;pointer-events:none}
+.card h2{font:700 clamp(26px,5vw,34px)/1.1 "Gowun Batang",serif;margin:0 0 8px}
+.card p{margin:0 0 18px;color:var(--mute);max-width:32ch;margin-inline:auto}
+.card .big{font:700 52px/1 "Gowun Batang",serif;color:var(--gold);margin:6px 0 16px}
+button{font:700 18px "Gowun Batang",serif;min-height:48px;padding:0 28px;border-radius:999px;border:0;background:var(--gold);color:#2a1a00;cursor:pointer;box-shadow:0 6px 0 #b9802a,0 10px 30px #ffc35a55}
+button:active{transform:translateY(3px);box-shadow:0 3px 0 #b9802a}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.help{max-width:760px;margin:0 auto;padding:16px 16px 32px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 24px;color:var(--mute);font-size:15px}
+.help b{color:var(--ink)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+@media (prefers-reduced-motion:reduce){.over{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>등불 강 건너기</h1>
+  <div class="best">최고 기록 <b id="best">0</b></div>
+</header>
+<div class="stage">
+  <div class="frame" id="frame">
+    <canvas id="c"></canvas>
+    <div class="hud"><span id="score">0</span><span class="lives" id="lives"></span></div>
+    <div class="over" id="over">
+      <div class="card" id="card">
+        <h2>밤의 강으로</h2>
+        <p>종이배를 몰아 떠내려오는 등불을 모으세요. 바위와 소용돌이는 피하고, 연달아 모으면 콤보 점수가 올라갑니다.</p>
+        <button id="go">출발하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+<section class="help">
+  <div><b>조작</b> — ← → 또는 A D 키, 화면을 누른 채 좌우로 끌기</div>
+  <div><span class="dot" style="background:#ffc35a"></span><b>등불</b> +10, 콤보마다 더 많이</div>
+  <div><span class="dot" style="background:#9fe8ff"></span><b>별등</b> 목숨 하나 회복</div>
+  <div><span class="dot" style="background:#5d6688"></span><b>바위·소용돌이</b> 부딪히면 목숨 하나</div>
+  <div><b>일시정지</b> — P 또는 Esc</div>
+</section>
+<script>
+{
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),frame=document.getElementById('frame');
+const $=id=>document.getElementById(id);
+const over=$('over'),card=$('card');
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=frame.clientWidth;H=frame.clientHeight;cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+const ro=new ResizeObserver(resize);ro.observe(frame);resize();
+
+let best=0;try{best=+localStorage.getItem('lantern-best')||0}catch(e){}
+$('best').textContent=best;
+
+const stars=Array.from({length:70},()=>({x:Math.random(),y:Math.random()*.32,r:Math.random()*1.4+.3,t:Math.random()*6}));
+let S=null,state='menu',keys={},drag=null,last=0;
+
+function reset(){S={x:.5,vx:0,lives:3,score:0,combo:0,t:0,speed:1,items:[],parts:[],spawn:0,hurt:0,flow:0,popups:[]}}
+function bank(){return{l:.12+Math.sin(S.flow*.7)*.04,r:.88+Math.sin(S.flow*.7+1.3)*.04}}
+
+function spawn(){
+  const b=bank(),x=b.l+.06+Math.random()*(b.r-b.l-.12),r=Math.random();
+  let k='lantern';
+  if(r<.28+Math.min(.22,S.t/300))k=Math.random()<.6?'rock':'whirl';
+  else if(r>.975&&S.lives<5)k='star';
+  S.items.push({k,x,y:.2,ph:Math.random()*6,dx:(Math.random()-.5)*.02});
+}
+
+function hitFx(x,y,col,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=Math.random()*120+40;S.parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.7,col})}}
+
+function update(dt){
+  S.t+=dt;S.speed=1+Math.min(1.6,S.t/70);S.flow+=dt*S.speed*.35;
+  const dir=(keys.ArrowRight||keys.d||keys.D?1:0)-(keys.ArrowLeft||keys.a||keys.A?1:0);
+  if(drag!==null){S.vx+=((drag-S.x)*14-S.vx)*Math.min(1,dt*10)}
+  else S.vx+=(dir*.9-S.vx)*Math.min(1,dt*8);
+  S.x+=S.vx*dt;
+  const b=bank(),bh=Math.max(.02,b.l+.03),bh2=b.r-.03;
+  if(S.x<bh){S.x=bh;S.vx=0}if(S.x>bh2){S.x=bh2;S.vx=0}
+  S.spawn-=dt*S.speed;if(S.spawn<=0){spawn();S.spawn=.55+Math.random()*.45}
+  if(S.hurt>0)S.hurt-=dt;
+  const by=.82,bx=S.x;
+  for(const it of S.items){
+    it.y+=dt*.22*S.speed;it.x+=Math.sin(S.t*2+it.ph)*it.dx*dt*4;
+    if(it.dead)continue;
+    const dx=(it.x-bx)*W,dy=(it.y-by)*H,d=Math.hypot(dx,dy),rad=it.k==='whirl'?30:it.k==='rock'?26:28;
+    if(d<rad){
+      it.dead=true;
+      if(it.k==='lantern'){S.combo++;const g=10*Math.min(8,S.combo);S.score+=g;S.popups.push({x:it.x*W,y:it.y*H,txt:'+'+g,life:1});hitFx(it.x*W,it.y*H,'#ffc35a',14)}
+      else if(it.k==='star'){S.lives=Math.min(5,S.lives+1);S.popups.push({x:it.x*W,y:it.y*H,txt:'목숨 +1',life:1.2});hitFx(it.x*W,it.y*H,'#9fe8ff',20)}
+      else if(S.hurt<=0){S.lives--;S.combo=0;S.hurt=1.4;hitFx(bx*W,by*H,'#c9d2f5',22);if(S.lives<=0)return end()}
+      else it.dead=false;
+    }
+  }
+  for(const it of S.items)if(it.y>1.05&&it.k==='lantern'&&!it.dead&&!it.missed){it.missed=true;S.combo=0}
+  S.items=S.items.filter(i=>!i.dead&&i.y<1.1);
+  for(const p of S.parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=60*dt;p.life-=dt}
+  S.parts=S.parts.filter(p=>p.life>0);
+  for(const p of S.popups){p.y-=40*dt;p.life-=dt}
+  S.popups=S.popups.filter(p=>p.life>0);
+  $('score').textContent=S.score+(S.combo>1?'  ×'+Math.min(8,S.combo):'');
+  $('lives').textContent='♥'.repeat(S.lives);
+}
+
+function drawLantern(x,y,t,col,glow){
+  const s=Math.min(W,H)/30;
+  const g=ctx.createRadialGradient(x,y,0,x,y,s*3.2);g.addColorStop(0,glow);g.addColorStop(1,'#0000');
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,s*3.2,0,6.28);ctx.fill();
+  ctx.fillStyle='#3a2a1a';ctx.fillRect(x-s*.9,y+s*.7,s*1.8,s*.35);
+  const bg=ctx.createLinearGradient(x-s,0,x+s,0);bg.addColorStop(0,col[0]);bg.addColorStop(.5,col[1]);bg.addColorStop(1,col[0]);
+  ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(x-s*.8,y+s*.7);ctx.lineTo(x-s*.6,y-s*.9);ctx.lineTo(x+s*.6,y-s*.9);ctx.lineTo(x+s*.8,y+s*.7);ctx.closePath();ctx.fill();
+  ctx.strokeStyle='#ffffff55';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x-s*.2,y-s*.8);ctx.lineTo(x-s*.25,y+s*.6);ctx.stroke();
+  ctx.fillStyle='#fff6d8';ctx.beginPath();ctx.ellipse(x,y+s*.05+Math.sin(t*9)*s*.05,s*.18,s*.3,0,0,6.28);ctx.fill();
+}
+
+function draw(now){
+  const t=now/1000,f=S?S.flow:t*.3;
+  const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#141c4a');sky.addColorStop(.35,'#0d1538');sky.addColorStop(1,'#060a1f');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  for(const s of stars){ctx.globalAlpha=.4+.6*Math.abs(Math.sin(t*.8+s.t));ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(s.x*W,s.y*H,s.r,0,6.28);ctx.fill()}
+  ctx.globalAlpha=1;
+  ctx.fillStyle='#fff3c9';ctx.beginPath();ctx.arc(W*.78,H*.1,Math.min(W,H)*.05,0,6.28);ctx.fill();
+  ctx.fillStyle='#141c4a';ctx.beginPath();ctx.arc(W*.78+Math.min(W,H)*.022,H*.1-Math.min(W,H)*.012,Math.min(W,H)*.045,0,6.28);ctx.fill();
+  // river with banks
+  const top=H*.2;
+  const bk=y=>{const k=f+(1-y/H)*2.2;return{l:(.12+Math.sin(k*.7)*.04)*W,r:(.88+Math.sin(k*.7+1.3)*.04)*W}};
+  const rv=ctx.createLinearGradient(0,top,0,H);rv.addColorStop(0,'#123a52');rv.addColorStop(1,'#1d5c74');
+  ctx.fillStyle=rv;ctx.beginPath();
+  for(let y=top;y<=H;y+=12){const b=bk(y);y===top?ctx.moveTo(b.l,y):ctx.lineTo(b.l,y)}
+  for(let y=H;y>=top;y-=12)ctx.lineTo(bk(y).r,y);ctx.closePath();ctx.fill();
+  // banks: dark hills
+  for(const side of[0,1]){
+    ctx.fillStyle=side?'#0a1a26':'#0c1d2b';ctx.beginPath();
+    ctx.moveTo(side?W:0,top-H*.06);
+    for(let y=top;y<=H;y+=12){const b=bk(y);ctx.lineTo(side?b.r:b.l,y)}
+    ctx.lineTo(side?W:0,H);ctx.closePath();ctx.fill();
+    for(let i=0;i<7;i++){
+      const yy=((i/7+f*.16)%1)*(H-top)+top,b=bk(yy),xx=side?b.r+18+(i%3)*14:b.l-18-(i%3)*14,sz=10+(i%3)*5;
+      ctx.fillStyle='#071420';ctx.beginPath();ctx.moveTo(xx,yy-sz*2.4);ctx.lineTo(xx-sz,yy);ctx.lineTo(xx+sz,yy);ctx.closePath();ctx.fill();
+    }
+  }
+  // ripples
+  ctx.strokeStyle='#ffffff18';ctx.lineWidth=1.5;
+  for(let i=0;i<16;i++){const yy=((i/16+f*.2)%1)*(H-top)+top,b=bk(yy),xx=b.l+((i*37)%100)/100*(b.r-b.l);ctx.beginPath();ctx.moveTo(xx-14,yy);ctx.quadraticCurveTo(xx,yy-3,xx+14,yy);ctx.stroke()}
+  // moon reflection
+  ctx.fillStyle='#fff3c922';for(let i=0;i<6;i++){const yy=top+20+i*14;ctx.fillRect(W*.78-20+Math.sin(t*2+i)*6,yy,40-i*4,2)}
+  if(!S)return;
+  const s=Math.min(W,H)/30;
+  for(const it of S.items){
+    const x=it.x*W,y=it.y*H;
+    if(it.k==='lantern')drawLantern(x,y,t+it.ph,['#e8892c','#ffd27a'],'#ffc35a55');
+    else if(it.k==='star')drawLantern(x,y,t+it.ph,['#4fb7da','#c8f4ff'],'#9fe8ff66');
+    else if(it.k==='rock'){
+      ctx.fillStyle='#ffffff22';ctx.beginPath();ctx.ellipse(x,y+s*.6,s*1.6,s*.4,0,0,6.28);ctx.fill();
+      ctx.fillStyle='#3d4566';ctx.beginPath();ctx.moveTo(x-s*1.3,y+s*.5);ctx.lineTo(x-s*.8,y-s*.8);ctx.lineTo(x+s*.3,y-s*1.1);ctx.lineTo(x+s*1.2,y-s*.2);ctx.lineTo(x+s*1.3,y+s*.5);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#5d6688';ctx.beginPath();ctx.moveTo(x-s*.8,y-s*.8);ctx.lineTo(x+s*.3,y-s*1.1);ctx.lineTo(x+s*.1,y-s*.2);ctx.lineTo(x-s*.6,y-s*.1);ctx.closePath();ctx.fill();
+    }else{
+      ctx.save();ctx.translate(x,y);ctx.rotate(-t*3);
+      for(let r=0;r<3;r++){ctx.strokeStyle=['#0b2a3c','#2b6f8a','#8fd3e8'][r];ctx.lineWidth=3-r*.7;ctx.beginPath();for(let a=0;a<9;a+=.25){const rr=a*s*.15+r*2;ctx.lineTo(Math.cos(a+r*2.1)*rr,Math.sin(a+r*2.1)*rr*.6)}ctx.stroke()}
+      ctx.restore();
+    }
+  }
+  // boat
+  const bx=S.x*W,by=.82*H,tilt=Math.max(-.35,Math.min(.35,S.vx*.5));
+  if(!(S.hurt>0&&Math.floor(S.hurt*12)%2)){
+    ctx.save();ctx.translate(bx,by+Math.sin(t*3)*2);ctx.rotate(tilt);
+    ctx.fillStyle='#ffffff22';ctx.beginPath();ctx.ellipse(0,s*.9,s*2.2,s*.45,0,0,6.28);ctx.fill();
+    ctx.fillStyle='#d9d3c2';ctx.beginPath();ctx.moveTo(-s*2,0);ctx.lineTo(s*2,0);ctx.lineTo(s*1.3,s*.9);ctx.lineTo(-s*1.3,s*.9);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#fffaf0';ctx.beginPath();ctx.moveTo(-s*.1,-s*2.2);ctx.lineTo(-s*1.3,0);ctx.lineTo(-s*.1,0);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#e6e0cf';ctx.beginPath();ctx.moveTo(s*.1,-s*1.8);ctx.lineTo(s*1.4,0);ctx.lineTo(s*.1,0);ctx.closePath();ctx.fill();
+    ctx.fillStyle='#ffc35a';ctx.beginPath();ctx.arc(0,-s*.2,s*.22,0,6.28);ctx.fill();
+    ctx.restore();
+  }
+  for(const p of S.parts){ctx.globalAlpha=Math.max(0,p.life/.7);ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,2.4,0,6.28);ctx.fill()}
+  ctx.globalAlpha=1;ctx.textAlign='center';ctx.font='700 18px "Gowun Batang",serif';
+  for(const p of S.popups){ctx.globalAlpha=Math.min(1,p.life);ctx.fillStyle='#fff3c9';ctx.fillText(p.txt,p.x,p.y)}
+  ctx.globalAlpha=1;
+}
+
+function loop(now){
+  const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  if(state==='play')update(dt);
+  draw(reduce&&state!=='play'?0:now);
+  requestAnimationFrame(loop);
+}
+
+function start(){reset();state='play';over.classList.add('hide');last=0;frame.focus()}
+function end(){
+  state='over';
+  const nb=S.score>best;if(nb){best=S.score;try{localStorage.setItem('lantern-best',best)}catch(e){}}
+  $('best').textContent=best;
+  card.innerHTML=`<h2>${nb?'새 최고 기록!':'배가 멈췄어요'}</h2><div class="big">${S.score}</div><p>${Math.floor(S.t)}초 동안 강을 따라 내려갔어요.</p><button id="go">다시 띄우기</button>`;
+  $('go').onclick=start;over.classList.remove('hide');$('go').focus();
+}
+function pause(){
+  if(state==='play'){state='pause';card.innerHTML='<h2>잠시 쉬어요</h2><p>강물은 기다려 줍니다.</p><button id="go">계속하기</button>';$('go').onclick=resume;over.classList.remove('hide');$('go').focus()}
+  else if(state==='pause')resume();
+}
+function resume(){state='play';over.classList.add('hide');last=0}
+
+$('go').onclick=start;
+addEventListener('keydown',e=>{
+  if(['ArrowLeft','ArrowRight',' '].includes(e.key)&&state==='play')e.preventDefault();
+  if(e.key==='p'||e.key==='P'||e.key==='Escape')return pause();
+  keys[e.key]=true;
+});
+addEventListener('keyup',e=>{keys[e.key]=false});
+addEventListener('blur',()=>{keys={};if(state==='play')pause()});
+const px=e=>{const r=frame.getBoundingClientRect();return(e.clientX-r.left)/r.width};
+frame.addEventListener('pointerdown',e=>{if(state!=='play')return;drag=px(e);frame.setPointerCapture(e.pointerId)});
+frame.addEventListener('pointermove',e=>{if(drag!==null)drag=px(e)});
+const up=()=>{drag=null};frame.addEventListener('pointerup',up);frame.addEventListener('pointercancel',up);
+frame.tabIndex=-1;
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

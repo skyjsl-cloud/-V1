@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>글자 빙고 5×5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 가족·교실 놀이, 신나고 큼직하게
+   IDEA: 문방구 빙고 카드 + 도장 찍기
+   PICTURE: 5×5 카드 자체, 줄이 완성되면 형광펜 선
+   COLOUR and TYPE: 토마토 레드 바탕, 흰 카드, 코발트 도장, 노랑 하이라이트 / Jua + Gowun Dodum
+   LAYOUT: 제목 → 카드 → 부르기 → 설정, 넓으면 카드 옆에 패널 */
+:root{color-scheme:light dark;--bg:light-dark(#e8432e,#2a0f0b);--card:light-dark(#fff,#1d1a19);--ink:light-dark(#1d1a19,#f6f1ee);--soft:light-dark(#6b625e,#b8aca6);--line:light-dark(#efe4df,#3a3330);--stamp:#2a5bd7;--hi:#ffd23f;--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Gowun Dodum",system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:18px max(4vw,14px) 8px;color:var(--on)}
+.top h1{font:400 clamp(30px,6vw,44px)/1.05 Jua,sans-serif;margin:0}
+.score{font:400 20px Jua,sans-serif;background:rgba(0,0,0,.18);padding:6px 14px;border-radius:999px;white-space:nowrap}
+.wrap{display:grid;grid-template-columns:minmax(0,560px) minmax(0,1fr);gap:20px;padding:8px max(4vw,14px) 32px;max-width:1240px;margin:0 auto;align-items:start}
+@media(max-width:860px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <h1>글자 빙고</h1>
+  <div class="score" id="score">0줄 / 목표 3줄</div>
+</header>
+
+<main class="wrap">
+<style>
+.card{background:var(--card);border-radius:22px;padding:14px;box-shadow:0 10px 0 rgba(0,0,0,.18)}
+.letters{display:grid;grid-template-columns:repeat(5,1fr);margin-bottom:8px}
+.letters span{font:400 clamp(24px,6vw,36px)/1 Jua,sans-serif;text-align:center;color:#e8432e;transition:color .3s}
+.letters span.got{color:var(--stamp)}
+.boardbox{position:relative}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;aspect-ratio:1}
+.cell{position:relative;border:2px solid var(--line);background:transparent;border-radius:12px;display:grid;place-items:center;padding:2px;cursor:pointer;font-family:Jua,sans-serif;line-height:1.1;word-break:keep-all;overflow-wrap:anywhere;text-align:center;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.cell:active{transform:scale(.94)}
+.cell:focus-visible{outline:3px solid var(--stamp);outline-offset:1px}
+.cell.mk::after{content:"";position:absolute;inset:12%;border:4px solid var(--stamp);border-radius:50%;opacity:.8;transform:rotate(-12deg);animation:stamp .25s ease-out}
+.cell.mk{color:var(--stamp)}
+.cell.last{background:color-mix(in srgb,var(--hi) 35%,transparent)}
+.cell input{width:100%;height:100%;border:0;background:color-mix(in srgb,var(--hi) 18%,transparent);border-radius:9px;text-align:center;font:16px Jua,sans-serif;padding:0}
+@keyframes stamp{from{transform:rotate(-12deg) scale(1.6);opacity:0}}
+.ov{position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+.ov line{stroke:var(--hi);stroke-width:14;stroke-linecap:round;opacity:.55}
+.win{position:absolute;inset:0;display:none;place-items:center;pointer-events:none}
+.win.show{display:grid}
+.win b{font:400 clamp(52px,14vw,96px)/1 Jua,sans-serif;color:#e8432e;background:var(--card);padding:6px 26px;border-radius:20px;border:5px solid #e8432e;transform:rotate(-8deg);animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:rotate(-8deg) scale(0)}}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{min-height:44px;padding:8px 16px;border-radius:12px;border:2px solid var(--line);background:var(--card);cursor:pointer;font-family:Jua,sans-serif;font-size:17px}
+.btn.main{background:var(--stamp);border-color:var(--stamp);color:#fff}
+.btn:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.hint{color:var(--soft);font-size:14px;margin:10px 2px 0}
+</style>
+<section class="card" aria-label="빙고판">
+  <div class="letters" id="letters"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div>
+  <div class="boardbox">
+    <div class="board" id="board"></div>
+    <svg class="ov" id="ov" viewBox="0 0 500 500" preserveAspectRatio="none"></svg>
+    <div class="win" id="win"><b>빙고!</b></div>
+  </div>
+  <div class="row">
+    <button class="btn main" id="editBtn">✎ 칸에 직접 쓰기</button>
+    <button class="btn" id="shuffleBtn">섞어서 채우기</button>
+    <button class="btn" id="undoBtn">되돌리기</button>
+    <button class="btn" id="clearBtn">도장 지우기</button>
+  </div>
+  <p class="hint" id="hint">칸을 누르면 도장이 찍혀요. 한 번 더 누르면 지워져요.</p>
+</section>
+
+<style>
+.side{display:grid;gap:16px}
+.panel{background:var(--card);border-radius:22px;padding:16px 18px;box-shadow:0 10px 0 rgba(0,0,0,.18)}
+.panel h2{font:400 22px/1.2 Jua,sans-serif;margin:0 0 10px}
+.call{display:flex;gap:8px}
+.call input{flex:1;min-height:48px;border:2px solid var(--line);border-radius:12px;padding:0 12px;font-size:18px;background:transparent}
+.big{font:400 clamp(34px,8vw,52px)/1.1 Jua,sans-serif;text-align:center;padding:14px 6px;margin:12px 0 4px;border-radius:16px;background:color-mix(in srgb,var(--hi) 30%,transparent);min-height:84px;display:grid;place-items:center}
+.big small{display:block;font:15px "Gowun Dodum",sans-serif;color:var(--soft)}
+.hist{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.hist span{font-size:14px;padding:3px 10px;border-radius:999px;border:1px solid var(--line)}
+.hist span.hit{background:var(--stamp);border-color:var(--stamp);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:6px 14px;border-radius:999px;border:2px solid var(--line);background:transparent;cursor:pointer;font-family:Jua,sans-serif;font-size:16px}
+.chip[aria-pressed=true]{background:#e8432e;border-color:#e8432e;color:#fff}
+label.f{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+select{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:0 10px;background:var(--card)}
+textarea{width:100%;min-height:110px;margin-top:10px;border:2px solid var(--line);border-radius:12px;padding:10px;font-size:16px;background:transparent;resize:vertical}
+.cnt{font-size:14px;color:var(--soft)}
+</style>
+<aside class="side">
+  <section class="panel">
+    <h2>단어 부르기</h2>
+    <form class="call" id="callForm">
+      <input id="callIn" placeholder="불린 단어 입력" autocomplete="off" aria-label="불린 단어">
+      <button class="btn main" type="submit">찾기</button>
+    </form>
+    <div class="row"><button class="btn" id="drawBtn">🎲 랜덤 뽑기</button><button class="btn" id="hostBtn">📢 진행자 화면</button><button class="btn" id="resetCall">기록 지우기</button></div>
+    <div class="big" id="big"><span><small>뽑거나 입력한 단어가 여기 나와요</small></span></div>
+    <div class="hist" id="hist"></div>
+  </section>
+
+  <section class="panel">
+    <h2>주제 &amp; 설정</h2>
+    <div class="chips" id="themes"></div>
+    <label class="f">빙고 목표
+      <select id="goal"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select>
+    </label>
+    <label class="f">부르면 자동으로 도장
+      <select id="auto"><option value="1" selected>켜기</option><option value="0">끄기</option></select>
+    </label>
+    <textarea id="custom" placeholder="나만의 단어를 쉼표나 줄바꿈으로 25개 이상 입력하세요"></textarea>
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <span class="cnt" id="cnt">0개</span>
+      <button class="btn" id="useCustom">이 단어로 채우기</button>
+    </div>
+  </section>
+</aside>
+</main>
+
+<style>
+.host{position:fixed;inset:0;z-index:10;background:var(--bg);color:var(--on);display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px max(4vw,16px);text-align:center}
+.host.show{display:flex}
+.host .ht{font:400 22px Jua,sans-serif;opacity:.9}
+.host .hw{font:400 clamp(64px,18vw,160px)/1.05 Jua,sans-serif;background:var(--card);color:var(--ink);border-radius:28px;padding:20px 36px;min-width:min(90vw,520px);box-shadow:0 12px 0 rgba(0,0,0,.2);word-break:keep-all}
+.host .hw.flip{animation:pop .4s cubic-bezier(.2,1.4,.4,1)}
+.host .hn{font:400 20px Jua,sans-serif}
+.host .hl{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:760px;max-height:22vh;overflow:auto}
+.host .hl span{font-size:15px;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.2)}
+.host .btn{font-size:20px;min-height:56px;padding:10px 26px}
+.host .hb{background:var(--hi);border-color:var(--hi);color:#1d1a19}
+</style>
+<div class="host" id="host" role="dialog" aria-label="진행자 화면">
+  <div class="ht" id="hostTheme">주제: 과일</div>
+  <div class="hw" id="hostWord">시작!</div>
+  <div class="hn" id="hostNum">'다음 단어'를 눌러 시작하세요</div>
+  <div class="row" style="justify-content:center"><button class="btn hb" id="hostNext">🎲 다음 단어</button><button class="btn" id="hostUndo">한 개 취소</button><button class="btn" id="hostClose">닫기</button></div>
+  <div class="hl" id="hostList"></div>
+</div>
+
+<script>
+{
+const THEMES={
+ "과일":"사과 배 포도 딸기 수박 참외 복숭아 자두 귤 오렌지 바나나 키위 망고 파인애플 체리 블루베리 레몬 라임 감 석류 무화과 멜론 코코넛 아보카도 앵두 대추 유자 한라봉 리치 두리안",
+ "채소":"당근 오이 감자 고구마 양파 마늘 대파 배추 무 상추 시금치 브로콜리 양배추 토마토 가지 호박 파프리카 피망 옥수수 콩나물 버섯 고추 깻잎 연근 우엉 셀러리 아스파라거스 비트 생강 미나리",
+ "동물":"호랑이 사자 코끼리 기린 하마 얼룩말 원숭이 판다 곰 여우 늑대 토끼 다람쥐 고양이 강아지 펭귄 돌고래 고래 상어 거북이 악어 뱀 개구리 독수리 부엉이 앵무새 캥거루 코알라 사슴 너구리",
+ "곤충":"개미 벌 나비 나방 잠자리 메뚜기 귀뚜라미 매미 무당벌레 사슴벌레 장수풍뎅이 반딧불이 모기 파리 바퀴벌레 사마귀 소금쟁이 방아깨비 하늘소 풍뎅이 벼룩 진딧물 땅강아지 여치 쇠똥구리 꿀벌 말벌 노린재 하루살이 물방개",
+ "바다생물":"오징어 문어 낙지 해파리 불가사리 성게 게 새우 가재 바닷가재 조개 굴 전복 소라 미역 다시마 해마 가오리 고등어 참치 연어 갈치 꽁치 멸치 복어 장어 물개 바다표범 바다거북 범고래",
+ "공룡":"티라노사우루스 트리케라톱스 브라키오사우루스 스테고사우루스 벨로키랍토르 안킬로사우루스 프테라노돈 스피노사우루스 파키케팔로사우루스 디플로도쿠스 파라사우롤로푸스 알로사우루스 이구아노돈 기가노토사우루스 카르노타우루스 아파토사우루스 오비랍토르 갈리미무스 콤프소그나투스 모사사우루스 엘라스모사우루스 플레시오사우루스 딜로포사우루스 테리지노사우루스 마이아사우라 코리토사우루스 람베오사우루스 프로토케라톱스 미크로랍토르 아르헨티노사우루스",
+ "꽃·나무":"장미 튤립 해바라기 개나리 진달래 철쭉 무궁화 벚꽃 국화 백합 코스모스 민들레 라벤더 수선화 카네이션 나팔꽃 봉선화 동백꽃 목련 연꽃 소나무 은행나무 단풍나무 대나무 버드나무 참나무 전나무 야자수 선인장 매화",
+ "음식":"김치찌개 된장찌개 비빔밥 불고기 떡볶이 김밥 라면 짜장면 짬뽕 탕수육 치킨 피자 햄버거 돈가스 냉면 칼국수 삼겹살 갈비 순대 만두 잡채 떡국 카레 초밥 우동 샌드위치 스파게티 핫도그 붕어빵 호떡",
+ "간식·디저트":"아이스크림 초콜릿 사탕 젤리 쿠키 케이크 도넛 마카롱 와플 팬케이크 푸딩 빙수 떡 약과 식혜 감자칩 팝콘 츄러스 솜사탕 요거트 마시멜로 크로플 타르트 슈크림 호두과자 꽈배기 바나나우유 탕후루 달고나 뻥튀기",
+ "나라":"한국 일본 중국 미국 캐나다 멕시코 브라질 아르헨티나 영국 프랑스 독일 이탈리아 스페인 포르투갈 네덜란드 스위스 러시아 인도 태국 베트남 필리핀 호주 뉴질랜드 이집트 튀니지 케냐 터키 그리스 몽골 칠레",
+ "세계 도시":"서울 도쿄 오사카 베이징 상하이 홍콩 방콕 싱가포르 하노이 뉴욕 로스앤젤레스 시카고 밴쿠버 토론토 런던 파리 로마 베를린 마드리드 바르셀로나 암스테르담 프라하 비엔나 모스크바 시드니 두바이 이스탄불 카이로 리우데자네이루 호놀룰루",
+ "한국 도시":"서울 부산 대구 인천 광주 대전 울산 세종 수원 성남 고양 용인 청주 천안 전주 포항 창원 김해 제주 서귀포 여수 순천 목포 경주 안동 군산 춘천 강릉 원주 속초",
+ "직업":"의사 간호사 선생님 경찰관 소방관 요리사 가수 배우 화가 작가 기자 판사 변호사 군인 비행기조종사 우주비행사 과학자 프로그래머 유튜버 농부 어부 미용사 제빵사 건축가 운동선수 수의사 약사 택배기사 디자이너 사진작가",
+ "탈것":"자동차 버스 택시 기차 지하철 KTX 비행기 헬리콥터 배 요트 잠수함 자전거 오토바이 킥보드 트럭 구급차 소방차 경찰차 포크레인 트랙터 열기구 로켓 케이블카 스쿠터 유모차 마차 썰매 보트 전동차 덤프트럭",
+ "스포츠":"축구 야구 농구 배구 탁구 테니스 배드민턴 골프 수영 육상 마라톤 체조 태권도 유도 검도 씨름 복싱 레슬링 펜싱 양궁 사격 스키 스케이트 컬링 아이스하키 럭비 볼링 핸드볼 승마 클라이밍",
+ "악기":"피아노 바이올린 첼로 비올라 콘트라베이스 기타 우쿨렐레 하프 플루트 클라리넷 오보에 바순 색소폰 트럼펫 트롬본 튜바 호른 드럼 실로폰 탬버린 캐스터네츠 트라이앵글 리코더 하모니카 아코디언 오카리나 칼림바 가야금 거문고 장구",
+ "학교":"연필 지우개 볼펜 공책 필통 가위 풀 자 색연필 크레파스 물감 붓 스케치북 책가방 실내화 칠판 분필 교과서 사물함 급식 운동장 교실 도서관 보건실 체육복 짝꿍 숙제 방학 시험 받아쓰기",
+ "집안 물건":"냉장고 세탁기 텔레비전 소파 침대 베개 이불 책상 의자 옷장 거울 시계 전화기 컴퓨터 청소기 선풍기 에어컨 전자레인지 밥솥 냄비 프라이팬 숟가락 젓가락 접시 컵 칫솔 치약 수건 우산 신발장",
+ "날씨·자연":"비 눈 바람 구름 무지개 번개 천둥 태풍 안개 우박 이슬 서리 햇빛 소나기 장마 황사 미세먼지 산 바다 강 호수 폭포 섬 사막 동굴 화산 숲 계곡 들판 별",
+ "우리 몸":"머리 얼굴 눈썹 눈 코 입 귀 이마 볼 턱 목 어깨 팔 팔꿈치 손 손가락 손톱 가슴 배 배꼽 등 허리 엉덩이 다리 무릎 발 발가락 발목 혀 이빨",
+ "우주·천체":"성운 은하 성좌 일식 월식 유성 혜성 중력 반중력 진공 블랙홀 화이트홀 웜홀 초신성 적색거성 백색왜성 중성자별 펄사 퀘이사 성단 은하단 초은하단 우주 다중우주 평행우주 특이점 반물질 암흑물질 암흑에너지 태양풍 오로라 백야 극야 위성 궤도 우주선 차원 이공간 아공간 시공",
+ "빛·파동·방사선":"에테르 왜곡 굴절 반사 흡수 방출 전이 파동 음파 초음파 충격파 진동 지진파 빛 레이저 프리즘 무지개 섬광 잔상 그림자 어둠 칠흑 무지개빛 형광 인광 야광 발광 반짝임 자외선 적외선 가시광선 엑스선 감마선 마이크로파 라디오파 알파선 베타선 중성자선",
+ "하늘·날씨":"대기권 성층권 중간권 열권 외기권 오존층 전리층 계절 춘분 추분 하지 동지 기압 고기압 저기압 전선 한랭전선 온난전선 폐색전선 정체전선 습도 건조 다습 이슬 안개 해무 스모그 산성비 황사 미세먼지 서리 우박 눈보라 폭풍 태풍 회오리 돌풍 미풍 산들바람 아지랑이 신기루효과",
+ "물·불·얼음·번개":"해일 쓰나미 격류 와류 소용돌이 심해 해구 빙산 간헐천 온천 빙하 냉기 절대영도 화염 업화 지옥불 도깨비불 번개 천둥 낙뢰 뇌전 자전 만조 간조 밀물 썰물 해류 난류 한류 용암 마그마 화산",
+ "땅·광물·보석":"대지 암석 바위 자갈 모래 먼지 진흙 황토 미스릴 오리할콘 아다만티움 다이아몬드 흑요석 수정 호박 호박석 진주 산호 비취 황옥 자수정 루비 사파이어 에메랄드 백금 순금 백은 청동 황동 강철 지진 단층 균열 함몰 융기",
+ "원소":"주석 납 수은 유황 인 비소 우라늄 플루토늄 라듐 티타늄 텅스텐 크롬 니켈 코발트 망간 아연 구리 알루미늄 마그네슘 칼슘 나트륨 칼륨 리튬 수소 헬륨 네온 아르곤 크립톤 제논 라돈 산소 질소 탄소 규소 붕소 염소 불소 브롬 아이오딘",
+ "숲·황야·유적":"숲 밀림 정글 고목 덩굴 가시 포자 균류 곰팡이 이끼 고사리 독초 약초 꽃가루 꿀 수액 송진 사막 오아시스 신기루 늪 갯벌 황무지 폐허 유적 미궁",
+ "생명·질병·독":"맹독 신경독 혈액독 부패독 마비독 환각독 해독 면역 치유 재생 부활 불사 영생 불멸 노화 쇠퇴 질병 역병 전염병 기생 공생 포식 반사신경 초감각 육감 진화 퇴화 변이 돌연변이 기형",
+ "생물·괴수":"곤충 갑각류 파충류 양서류 조류 어류 포유류 연체동물 극피동물 자포동물 해면동물 원생동물 세균 바이러스 고세균 진핵생물 원핵생물 식물 동물 광물 괴수 신수 환수 영수 성수 마수 요수 맹수 야수 분열 융합 합체 변신 의태 분신",
+ "감정·정신":"공포 절망 광기 분노 증오 질투 탐욕 오만 나태 용기 폭식 희열 환희 평온 고요 적막 침묵 소음 정신 염력 투시 예지 감응 공명 동화 환상 환영 착각 몽환 악몽 백일몽",
+ "마법·주술":"마나 영혼 유령 망령 원혼 사령 강령 봉인 해방 저주 축복 예언 기적 마법 주술 연금술 빙의 강림 현현 소환 사역 계약 맹세 결계 방벽 보호막 순간이동 투명 위장 은신 잠행 윤회안 사안 마안 신안 천리안 심안 용안",
+ "세계·시간":"성역 나락 연옥 천국 지옥 명계 황천 저승 이승 현세 내세 전생 환생 윤회 거울세계 꿈세계 정신세계 이면세계 경계 틈새 균열점 영겁 찰나 고대 태고 원시 미래 과거 현재 시간 공간 심야 자정 정오",
+ "운명·심판":"초월 심연 공허 인과 섭리 혼돈 질서 창조 소멸 파멸 재앙 구원 타락 신성 사악 광명 암흑 황혼 여명 운명 숙명 우연 필연 허수 무한 유한 절대 상대 심판 처형 단죄 속죄 참회 구속 속박 감금 추방 유배 망명 배신 복수",
+ "무기·전투":"갑옷 방패 창 검 도 활 화살 도끼 망치 철퇴 채찍 단검 표창 수리검 총 대포 폭탄 지뢰 미사일 레이더 소나 스텔스 폭발 내파 붕괴 투지 살기 패기 위압",
+ "과학·기술":"기계 톱니바퀴 증기 전기 전자 회로 데이터 코드 알고리즘 인공지능 가상현실 증강현실 사이버 나노 양자 입자 파동성 침식 부식 풍화 석화 결정화 액화 기화 승화 융해 응고 자기장 플라즈마 방사능"
+};
+const LINES=[];
+for(let i=0;i<5;i++){LINES.push([0,1,2,3,4].map(j=>i*5+j));LINES.push([0,1,2,3,4].map(j=>j*5+i))}
+LINES.push([0,6,12,18,24],[4,8,12,16,20]);
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s).replace(/\s+/g,"").toLowerCase();
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const words=t=>t.split(/[\s,，、]+/).map(s=>s.trim()).filter(Boolean);
+
+let S={theme:"과일",cells:[],marks:Array(25).fill(false),order:[],called:[],goal:3,auto:true,custom:""};
+let editing=false,lastHit=-1,wonShown=false;
+
+function save(){try{localStorage.setItem("wordbingo",JSON.stringify(S))}catch(e){}}
+function load(){try{const d=JSON.parse(localStorage.getItem("wordbingo"));if(d&&d.cells&&d.cells.length===25)S=Object.assign(S,d)}catch(e){}}
+
+function pool(){if(S.theme!=="나만의 단어"&&!THEMES[S.theme])S.theme="과일";return S.theme==="나만의 단어"?[...new Set(words(S.custom))]:words(THEMES[S.theme])}
+
+function fill(list){
+  const u=[...new Set(list)];
+  if(u.length<25){$("hint").textContent=`단어가 ${u.length}개예요. 25개 이상 필요해요.`;return false}
+  S.cells=shuffle(u).slice(0,25);S.marks=Array(25).fill(false);S.order=[];S.called=[];lastHit=-1;wonShown=false;
+  $("hint").textContent="새 판이 준비됐어요! 칸을 눌러 도장을 찍으세요.";render();save();return true;
+}
+
+function fs(w){const n=[...w].length;return n<=2?"clamp(17px,5vw,28px)":n<=3?"clamp(15px,4.4vw,24px)":n<=4?"clamp(13px,3.6vw,20px)":n<=5?"clamp(12px,3vw,17px)":"clamp(11px,2.5vw,14px)"}
+
+function render(){
+  const b=$("board");
+  if(editing){
+    b.innerHTML=S.cells.map((w,i)=>`<div class="cell"><input data-i="${i}" value="${esc(w)}" maxlength="10" aria-label="${i+1}번 칸"></div>`).join("");
+  }else{
+    b.innerHTML=S.cells.map((w,i)=>`<button class="cell${S.marks[i]?" mk":""}${i===lastHit?" last":""}" data-i="${i}" style="font-size:${fs(w)}" aria-pressed="${S.marks[i]}">${esc(w)}</button>`).join("");
+  }
+  drawLines();renderSide();
+}
+
+function done(){return LINES.filter(l=>l.every(i=>S.marks[i]))}
+
+function drawLines(){
+  const d=done(),c=k=>(k%5)*100+50,r=k=>Math.floor(k/5)*100+50;
+  $("ov").innerHTML=editing?"":d.map(l=>`<line x1="${c(l[0])}" y1="${r(l[0])}" x2="${c(l[4])}" y2="${r(l[4])}"/>`).join("");
+  const n=d.length;
+  $("score").textContent=`${n}줄 / 목표 ${S.goal}줄`;
+  [...$("letters").children].forEach((s,i)=>s.classList.toggle("got",i<n));
+  const won=n>=S.goal;
+  $("win").classList.toggle("show",won&&!wonShown&&!editing);
+  if(won&&!wonShown){setTimeout(()=>{$("win").classList.remove("show");wonShown=true},2200)}
+  if(!won)wonShown=false;
+}
+
+function renderSide(){
+  const names=[...Object.keys(THEMES),"나만의 단어"];
+  $("themes").innerHTML=names.map(n=>`<button class="chip" data-t="${esc(n)}" aria-pressed="${n===S.theme}">${esc(n)}</button>`).join("");
+  $("hist").innerHTML=S.called.map(c=>`<span class="${c.hit?"hit":""}">${esc(c.w)}</span>`).join("");
+  $("goal").value=String(S.goal);$("auto").value=S.auto?"1":"0";
+  $("cnt").textContent=`${new Set(words($("custom").value)).size}개`;
+  $("editBtn").textContent=editing?"✔ 다 썼어요":"✎ 칸에 직접 쓰기";
+}
+
+function toggle(i){
+  S.marks[i]=!S.marks[i];
+  if(S.marks[i]){S.order.push(i);lastHit=i}else{S.order=S.order.filter(x=>x!==i);if(lastHit===i)lastHit=-1}
+  render();save();
+}
+
+function call(w){
+  w=String(w).trim();if(!w)return;
+  const i=S.cells.findIndex(c=>norm(c)===norm(w));
+  const hit=i>=0;
+  if(!S.called.some(c=>norm(c.w)===norm(w)))S.called.push({w,hit});
+  $("big").innerHTML=`<span>${esc(w)}<small>${hit?(S.marks[i]?"이미 도장 찍힌 칸이에요":S.auto?"내 판에 있어요! 도장 쾅":"내 판에 있어요! 눌러서 도장 찍기"):"내 판에는 없어요"}</small></span>`;
+  if(hit&&S.auto&&!S.marks[i]){toggle(i)}else{if(hit){lastHit=i}render();save()}
+}
+
+$("board").addEventListener("click",e=>{const c=e.target.closest("button.cell");if(c&&!editing)toggle(+c.dataset.i)});
+$("board").addEventListener("input",e=>{const t=e.target;if(t.dataset.i!=null){S.cells[+t.dataset.i]=t.value;save()}});
+$("board").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.dataset.i!=null){e.preventDefault();const n=document.querySelector(`#board input[data-i="${(+e.target.dataset.i+1)%25}"]`);n&&n.focus()}
+});
+$("editBtn").onclick=()=>{
+  if(!editing){editing=true;$("hint").textContent="칸마다 단어를 적어요. Enter를 누르면 다음 칸으로 가요.";render();const f=document.querySelector("#board input");f&&f.select()}
+  else{S.cells=S.cells.map((w,i)=>w.trim()||`칸${i+1}`);editing=false;S.marks=Array(25).fill(false);S.order=[];lastHit=-1;$("hint").textContent="준비 완료! 단어가 불리면 눌러서 도장을 찍으세요.";render();save()}
+};
+$("shuffleBtn").onclick=()=>{editing=false;fill(pool())};
+$("undoBtn").onclick=()=>{const i=S.order.pop();if(i!=null){S.marks[i]=false;lastHit=S.order.length?S.order[S.order.length-1]:-1;render();save()}};
+$("clearBtn").onclick=()=>{S.marks=Array(25).fill(false);S.order=[];lastHit=-1;wonShown=false;render();save()};
+$("callForm").addEventListener("submit",e=>{e.preventDefault();call($("callIn").value);$("callIn").value=""});
+$("drawBtn").onclick=()=>{
+  const used=new Set(S.called.map(c=>norm(c.w)));
+  const src=[...new Set([...pool(),...S.cells])].filter(w=>!used.has(norm(w)));
+  if(!src.length){$("big").innerHTML="<span>끝!<small>더 뽑을 단어가 없어요</small></span>";return}
+  call(src[Math.floor(Math.random()*src.length)]);
+};
+$("resetCall").onclick=()=>{S.called=[];$("big").innerHTML="<span><small>뽑거나 입력한 단어가 여기 나와요</small></span>";render();save()};
+$("themes").addEventListener("click",e=>{
+  const c=e.target.closest(".chip");if(!c)return;
+  if(S.theme!==c.dataset.t){H=[];try{localStorage.setItem("wordbingo_host","[]")}catch(e){}}
+  S.theme=c.dataset.t;editing=false;
+  if(S.theme==="나만의 단어"){$("custom").focus();renderSide();$("hint").textContent="오른쪽 칸에 단어를 25개 이상 적고 '이 단어로 채우기'를 누르세요.";save()}
+  else fill(pool());
+});
+$("goal").onchange=e=>{S.goal=+e.target.value;wonShown=false;drawLines();save()};
+$("auto").onchange=e=>{S.auto=e.target.value==="1";save()};
+$("custom").addEventListener("input",e=>{S.custom=e.target.value;$("cnt").textContent=`${new Set(words(S.custom)).size}개`;save()});
+$("useCustom").onclick=()=>{S.custom=$("custom").value;S.theme="나만의 단어";editing=false;fill(words(S.custom))};
+
+let H=[];
+try{H=JSON.parse(localStorage.getItem("wordbingo_host"))||[]}catch(e){}
+function hostRender(flip){
+  $("hostTheme").textContent=`주제: ${S.theme} · 모두 같은 주제를 골라 주세요`;
+  const w=H[H.length-1];
+  $("hostWord").textContent=w||"시작!";
+  if(flip){const el=$("hostWord");el.classList.remove("flip");void el.offsetWidth;el.classList.add("flip")}
+  const left=pool().filter(x=>!H.includes(x)).length;
+  $("hostNum").textContent=H.length?`${H.length}번째 단어 · 남은 단어 ${left}개`:"'다음 단어'를 눌러 시작하세요";
+  $("hostList").innerHTML=H.slice(0,-1).reverse().map(x=>`<span>${esc(x)}</span>`).join("");
+  try{localStorage.setItem("wordbingo_host",JSON.stringify(H))}catch(e){}
+}
+$("hostBtn").onclick=()=>{$("host").classList.add("show");hostRender(false);$("hostNext").focus()};
+$("hostClose").onclick=()=>$("host").classList.remove("show");
+$("hostNext").onclick=()=>{
+  const src=pool().filter(x=>!H.includes(x));
+  if(!src.length){$("hostWord").textContent="끝!";$("hostNum").textContent="모든 단어를 다 불렀어요";return}
+  const w=src[Math.floor(Math.random()*src.length)];H.push(w);hostRender(true);call(w);
+};
+$("hostUndo").onclick=()=>{H.pop();hostRender(false)};
+$("resetCall").addEventListener("click",()=>{H=[];hostRender(false)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("host").classList.remove("show")});
+
+load();
+$("custom").value=S.custom||"";
+if(S.cells.length!==25)fill(pool());else{wonShown=done().length>=S.goal;render()}
+}
+</script>
+</body>
+</html>
