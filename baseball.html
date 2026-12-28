@@ -211,7 +211,7 @@ function apply(S0, ev) {             // 새 점수판 + 주자 이동 + 화면 �
 }
 
 // ===== 두 폰 연결: 공개 MQTT 중계 서버 세 곳을 동시에 사용 (가입·설치 없음) =====
-const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const BROKERS = ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const enc = new TextEncoder(), decd = new TextDecoder();
 class Line {
   constructor(url, topic, onmsg, onstate) { Object.assign(this, { url, topic, onmsg, onstate, up: false, dead: false, wait: 800 }); this.open(); }
