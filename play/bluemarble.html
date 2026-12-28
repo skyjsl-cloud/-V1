@@ -14,7 +14,7 @@
    LAYOUT: 1280x800 스테이지(갤럭시 탭 S9+ 가로) 왼쪽 보드 780, 오른쪽 장부 패널 */
 :root{color-scheme:light;--felt:#0d5c57;--felt2:#0a4a46;--ink:#1d2433;--paper:#fff;--gold:#ffc83d}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(circle at 30% 40%,#13716a,#06302d 80%);font-family:Jua,system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;position:fixed;inset:0;touch-action:pan-y;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:radial-gradient(circle at 30% 40%,#13716a,#06302d 80%);font-family:Jua,system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none}
 button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #stage{position:absolute;left:50%;top:50%;width:1280px;height:800px;transform-origin:center;transform:translate(-50%,-50%)}
@@ -210,16 +210,16 @@ button{font-family:inherit;cursor:pointer;touch-action:manipulation}
 .big .bld{height:33px;margin-top:0}.big .bld img,.big .bld svg{max-height:33px}
 .big .die{width:112px;height:112px;padding:16px}.big .die b{width:20px;height:20px}.big .die.one b.on{width:27px;height:27px}
 .big #msg{font-size:29px;max-width:560px}.big #msg small{font-size:22px}.big #roundTag,.big #sndBtn{font-size:23px}.big .tok{width:40px;height:40px;margin:-20px 0 0 -20px;font-size:21px}.big .tok.cur{width:48px;height:48px;margin:-24px 0 0 -24px}
-.big .card{width:min(740px,94%);padding:30px}.big .card h3{font-size:50px}.big .card .bd{font-size:31px;margin-bottom:22px}.big .btns{gap:13px}.big .btns button{font-size:34px;min-height:90px;padding:14px 24px;border-radius:20px}.big .btns button small{font-size:30px}
+.big .card{width:min(680px,92%);padding:26px}.big .card h3{font-size:44px}.big .card .bd{font-size:29px;margin-bottom:18px}.big .btns{gap:13px}.big .btns button{font-size:31px;min-height:84px;padding:14px 24px;border-radius:20px}.big .btns button small{font-size:30px}
 .big #pickbar{font-size:29px;padding:16px 20px}.big #pickbar button{font-size:29px;padding:14px 20px}.big #fx .t1{font-size:54px}.big #fx .t2{font-size:32px}
 .big #dlg,.big #fx{z-index:12}.big #rollBtn{font-size:42px}.big .logo{font-size:52px}
 /* 세로 폰 */
-.port #panel{left:10px;top:800px;width:780px;height:calc(var(--H)*1px - 812px)}.port #rollBtn{width:100%;height:120px;font-size:50px;flex:none;border-radius:34px}.port #rollBtn .pd{width:32px;height:32px;margin-right:14px}
-.port #plist{display:grid!important;grid-template-columns:1fr 1fr}.port .pc{grid-template-columns:58px 1fr;padding:10px 14px}.port .pc.on{transform:none;border-width:5px}.port .pc .av{width:58px;height:58px;font-size:30px;grid-row:1/3}.port .pc .pn{font-size:27px}.port .pc .pn em{font-size:19px}.port .pc .cash{font-size:36px;text-align:left}.port .pc .sub{grid-column:1/3;font-size:22px}.port .pc .tags{grid-column:1/3;text-align:left;font-size:20px}.port .pc .tags:empty{display:none}
-.port #logBox{font-size:25px;min-height:0}.port #logBox h4{display:none}.port #logBox p{padding-left:20px}.port #logBox p::before{width:10px;height:10px;top:13px}.port .pbtns button{height:78px;font-size:30px}
-.port .sbox{width:770px;padding:34px 28px}.port .sbox .row{font-size:28px;flex-wrap:wrap}.port .seg button{font-size:28px;padding:14px 18px}.port .prow input{font-size:30px}.port .go button{height:96px;font-size:36px}.port .sbox h1{font-size:72px}.port .sbox h1 small{font-size:30px}
+.port #panel{left:10px;top:800px;width:780px;height:calc(var(--H)*1px - 812px)}.port #panel{gap:8px}.port #rollBtn{width:100%;height:94px;font-size:42px;margin-bottom:4px;flex:none;border-radius:34px}.port #rollBtn .pd{width:32px;height:32px;margin-right:14px}
+.port #plist{display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;flex:none}.port .pc{position:relative;grid-template-columns:54px 1fr;padding:5px 12px;gap:0 12px;line-height:1.15}.port .pc.on{transform:none;border-width:5px}.port .pc .av{width:54px;height:54px;font-size:28px;grid-row:1/3}.port .pc .pn{font-size:25px}.port .pc .pn em{font-size:19px}.port .pc .cash{font-size:32px;text-align:left}.port .pc .sub{grid-column:1/3;font-size:22px}.port .pc .tags{position:absolute;right:8px;top:8px;display:grid;gap:3px;font-size:18px}.port .pc .tags:empty{display:none}
+.port #logBox{font-size:25px;min-height:0}.port #logBox h4{display:none}.port #logBox p{padding-left:20px}.port #logBox p::before{width:10px;height:10px;top:13px}.port .pbtns button{height:62px;font-size:26px}.port .pbtns{flex:none}
+.port .sbox{width:700px;padding:30px 28px}.port .sbox .row{font-size:24px;gap:9px}.port .seg button{font-size:24px;padding:13px 11px;min-width:52px}.port #lobCfg .row{font-size:28px}.port #lobCfg .seg button{font-size:27px;padding:12px 18px}.port .prow input{font-size:28px;padding:10px 12px}.port .go button{height:96px;font-size:36px}.port .sbox h1{font-size:62px}.port .sbox h1 small{font-size:30px}
 .port .rbox{font-size:27px;max-height:92%}.port .rbox h2{font-size:48px}.port .rbox h3{font-size:32px}.port .rank{font-size:32px}.port .wbox .why{font-size:36px}
-.port .nf{gap:22px;margin-top:30px}.port .nf input{font-size:38px;padding:20px}.port .nb{min-height:104px;font-size:40px;border-radius:24px}.port .nt,.port #homeE{font-size:28px}.port .lp{font-size:36px;padding:12px 26px}.port .code{font-size:170px}.port #lost{font-size:32px}
+.port .nf{gap:18px;margin-top:24px}.port .nf input{font-size:33px;padding:15px}.port .nb{min-height:88px;font-size:34px;border-radius:24px}.port .nt,.port #homeE{font-size:28px}.port .lp{font-size:36px;padding:12px 26px}.port .code{font-size:130px}.port #lost{font-size:32px}
 </style>
 <div id="net"><div class="sbox">
  <div id="n-home"><h1>부루마블<small>월드투어</small></h1><div class="nf"><button class="nb" id="reBtn" style="display:none"></button><input id="nmI" maxlength="6" placeholder="내 이름 (별명)" aria-label="내 이름" autocomplete="off">
@@ -374,10 +374,11 @@ let R=20,G=null, gid=0, sound=true, rollRes=null, pickRes=null, pickSet=null;
 const sleep=ms=>{const g=gid;return new Promise((r,j)=>setTimeout(()=>g===gid?r():j('abort'),ms))};
 
 /* ---------- 화면 맞춤 ---------- */
-function fit(){const st=$('#stage'),w=innerWidth,h=innerHeight,port=w<h;let W=1280,H=800;if(port){W=800;H=Math.max(1330,Math.min(1900,800*h/w))}
-  const s=Math.min(w/W,h/H);st.style.width=W+'px';st.style.height=H+'px';st.style.setProperty('--H',H);st.style.transform=`translate(-50%,-50%) scale(${s})`;st.classList.toggle('port',port);st.classList.toggle('big',s<.66);
+function fit(){const st=$('#stage'),v=window.visualViewport,z=v?v.scale:1,typing=/INPUT/.test((document.activeElement||{}).tagName||''),w=v?v.width:innerWidth;
+  let h=v?v.height:innerHeight;if(typing&&fit.h&&Math.abs(w-fit.w)<2)h=Math.max(h,fit.h);fit.w=w;fit.h=h;const port=w<h;let W=1280,H=800;if(port){W=800;H=Math.max(1330,Math.min(1900,800*h/w))}
+  const s=Math.min(w/W,h/H);st.style.width=W+'px';st.style.height=H+'px';st.style.setProperty('--H',H);st.style.transform=`translate(-50%,-50%) scale(${s})`;st.style.left=(v?v.offsetLeft:0)+w/2+'px';st.style.top=(v&&!typing?v.offsetTop:0)+h/2+'px';st.classList.toggle('port',port);st.classList.toggle('big',s<.66);
   const b=$('#rollBtn'),big=port||s<.66;if(b){if(port){if(b.parentNode!==$('#panel'))$('#panel').prepend(b)}else if(b.parentNode!==$('#center'))$('#msg').before(b);const hs=big?st:$('#center');for(const q of ['#dlg','#fx'])if($(q).parentNode!==hs)hs.append($(q))}}
-addEventListener('resize',fit);fit();
+addEventListener('resize',fit);if(window.visualViewport){visualViewport.addEventListener('resize',fit);visualViewport.addEventListener('scroll',fit)}addEventListener('focusout',()=>setTimeout(fit,250));addEventListener('orientationchange',()=>setTimeout(fit,300));fit();
 
 /* ---------- 소리 ---------- */
 let AC=null;
