@@ -38,7 +38,7 @@ h1{margin:0;font-size:clamp(56px,17vw,92px);line-height:1;font-weight:400;color:
 #mid{position:fixed;left:0;right:0;top:calc(max(10px,env(safe-area-inset-top)) + 136px);text-align:center;pointer-events:none;padding:0 14px}#role{font-size:21px;color:var(--yel)}
 #gau{display:none;margin:8px auto 0;width:min(300px,80vw);height:26px;border-radius:13px;border:3px solid #fff;position:relative;background:linear-gradient(90deg,#d8402f 0 22%,#ffd23e 22% 41%,#52b356 41% 59%,#ffd23e 59% 78%,#d8402f 78%)}[data-ph=gauge] #gau{display:block}#gm{position:absolute;top:-8px;bottom:-8px;width:7px;margin-left:-3px;border-radius:4px;background:#fff;box-shadow:0 0 0 2px var(--ink)}
 #ban{position:fixed;left:0;right:0;top:27%;text-align:center;opacity:0;transform:scale(.7);transition:.16s;pointer-events:none;color:#fff;text-shadow:0 4px 0 var(--ink),0 0 12px #0009}[data-v=game] #ban.on{opacity:1;transform:none}#banA{font-size:clamp(46px,13vw,84px);line-height:1.1}#banB{font-size:27px}#ban.hot #banA{color:var(--yel)}
-#bub{position:fixed;left:50%;top:116px;transform:translateX(-50%);background:#fff;border-radius:16px;padding:8px 16px;font-size:20px;opacity:0;transition:.15s;pointer-events:none;white-space:nowrap}#bub.on{opacity:1}#bub.me{background:var(--yel)}
+#km{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 88px);transform:scale(.6);transform-origin:left top;opacity:0;pointer-events:none;display:flex;align-items:baseline;gap:5px;color:#fff;background:#2a1f1ad9;border-radius:13px;padding:3px 12px;transition:.1s;white-space:nowrap}[data-v=game] #km.on{opacity:1;transform:none}#km b{font-weight:400;font-size:34px;line-height:1.1}#km i{font-style:normal}#km.f{background:var(--red)}#km.f b{font-size:42px;color:var(--yel)}#bub{position:fixed;left:50%;top:116px;transform:translateX(-50%);background:#fff;border-radius:16px;padding:8px 16px;font-size:20px;opacity:0;transition:.15s;pointer-events:none;white-space:nowrap}#bub.on{opacity:1}#bub.me{background:var(--yel)}
 #toast{position:fixed;left:50%;top:38%;transform:translateX(-50%);background:#2a1f1af0;color:#fff;border-radius:12px;padding:9px 16px;font-size:16px;pointer-events:none;width:max-content;max-width:88vw;text-align:center}
 @media(max-width:560px){#side{top:calc(max(10px,env(safe-area-inset-top)) + 82px)}#bub{top:232px}}
 @media(max-height:560px){#mid{top:max(10px,env(safe-area-inset-top));left:290px;right:160px;padding:0}#gau{width:100%}#emo{grid-template-columns:1fr 1fr}#go{width:108px;height:108px;font-size:26px}[data-v=game] #ctl{flex-direction:row;align-items:flex-end}#types{order:2}[data-v=menu] #menu{flex-direction:row;align-items:center;justify-content:space-around}h1{font-size:64px}#ban{top:26%}#ctl{bottom:max(18px,env(safe-area-inset-bottom))}}
@@ -58,7 +58,7 @@ h1{margin:0;font-size:clamp(56px,17vw,92px);line-height:1;font-weight:400;color:
 <div class="g" id="side"><i id="dot"></i><button id="snd"></button><button id="quit">나가기</button></div>
 <div class="g" id="mid"><div id="role"></div><div id="tip"></div><div id="gau"><div id="gm"></div></div></div>
 <div class="g" id="emo"></div><div class="g" id="ctl"><div id="types"></div><button id="go">스윙!</button></div>
-<div id="ban"><div id="banA"></div><div id="banB"></div></div><div id="bub"></div><div id="toast" role="status" hidden></div>
+<div id="km"><b id="kmN"></b><span>km/h <i id="kmT"></i></span></div><div id="ban"><div id="banA"></div><div id="banB"></div></div><div id="bub"></div><div id="toast" role="status" hidden></div>
 <section class="v" id="over"><div class="p"><div id="oT"></div><div id="oS"></div><table id="oL"></table><button class="b r" id="oA">한 판 더</button><button class="b" id="oX">처음으로</button></div></section>
 <script>void 0,
 /**
@@ -75,10 +75,10 @@ const DIAG = BASE / Math.SQRT2;
 const BASES = [[0, 0], [DIAG, -DIAG], [0, -2 * DIAG], [-DIAG, -DIAG], [0, 0]];
 const FIELD = [[0, -11], [10.2, -13.2], [5, -20], [-5, -20], [-10.2, -13.2], [-18, -29], [0, -35], [18, -29]];
 const PITCH = {
-  fast:   { n: '직구',     dur: .86, bx: 0,    by: .10 },
-  slider: { n: '슬라이더', dur: 1.0, bx: .95,  by: .25 },
-  curve:  { n: '커브',     dur: 1.2, bx: -.45, by: 1.15 },
-  change: { n: '체인지업', dur: 1.36, bx: .2,  by: .45 }
+  fast:   { n: '직구',     dur: .69, bx: 0,    by: 0, kmh: 142 },
+  slider: { n: '슬라이더', kmh: 126, dur: 1.0, bx: .95,  by: .25 },
+  curve:  { n: '커브', kmh: 108, dur: 1.2, bx: -.45, by: 1.15 },
+  change: { n: '체인지업', kmh: 114, dur: 1.36, bx: .2,  by: .45 }
 };
 const ZONE = { x: .30, y0: .45, y1: 1.12 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -94,11 +94,12 @@ function pitchPos(p, u) {           // u: 0 손에서 놓음, 1 홈플레이트
   const k = PITCH[p.type], w = u * (1 - u) * 2;
   return [
     -.35 * (1 - u) + p.x * u - k.bx * w,
-    1.55 * (1 - u) + p.y * u + k.by * w + .12 * w,
+    1.55 * (1 - u) + p.y * u + k.by * w + (p.type === 'fast' ? .03 : .12) * w,
     -10.2 * (1 - u)
   ];
 }
-const pitchDur = (p, easy, solo) => (solo ? .8 : 1) * PITCH[p.type].dur * (easy ? .84 : .65) * (1.14 - .14 * p.acc);
+const pitchKmh = p => Math.round(PITCH[p.type].kmh + p.acc * 13 + Math.abs(p.x * 97 % 1) * 3);
+const pitchDur = (p, easy, solo) => Math.max(.42, (solo ? .8 : 1) * PITCH[p.type].dur * (easy ? .84 : .65) * (1.14 - .14 * p.acc));
 
 function judge(p, sw, easy, solo, rnd = Math.random) {   // sw: null | {dt,x,y}
   if (!sw) return { k: inZone(p.x, p.y) ? 'look' : 'ball' };
@@ -410,6 +411,9 @@ function swingPose(u, t) {           // u<0 준비, 0..1 휘두름
 }
 const ball = mesh(sph(.075, 18, 14), mat('#fffdf4', { emissive: '#777' })); for (const s of [-1, 1]) { const m = mesh(new T3.TorusGeometry(.058, .006, 5, 18), mat('#d3322a'), s * .035, 0, 0, ball, false); m.rotation.y = Math.PI / 2; }
 const trail = []; for (let i = 0; i < 12; i++) { const m = mesh(sph(.06, 8, 6), new T3.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: .34 * (1 - i / 12), depthWrite: false }), 0, -9, 0, scene, false); m.receiveShadow = false; trail.push(m); }
+// 공 꼬리: 직구는 길고 밝게
+const streak = [[.085, .5], [.15, .2]].map(([r, o]) => { const g = new T3.CylinderGeometry(r, .004, 1, 14, 1, true); const m = mesh(g, new T3.MeshBasicMaterial({ color: '#fff', transparent: true, opacity: o, depthWrite: false, side: 2 }), 0, 0, 0, scene, false); m.receiveShadow = false; m.visible = false; return m; });
+function setStreak(p, u) { const f = p.type === 'fast', a = V(...pitchPos(p, u)), b = V(...pitchPos(p, Math.max(0, u - (f ? .34 : .1)))), d = a.clone().sub(b), l = d.length(); streak.forEach(m => { m.visible = l > .05; m.position.copy(a).add(b).multiplyScalar(.5); m.scale.set(1, l, 1); m.quaternion.setFromUnitVectors(Yv, d.clone().normalize()); m.material.color.set(f ? '#ffe9a8' : '#fff'); }); }
 // 스트라이크존·조준점
 const over = o => { o.traverse(m => { if (m.material) { m.material.depthTest = false; m.material.transparent = true; m.renderOrder = 20; m.castShadow = m.receiveShadow = false; } }); scene.add(o); return o; };
 const flat = (w, h, c, o) => new T3.Mesh(new T3.PlaneGeometry(w, h), new T3.MeshBasicMaterial({ color: c, opacity: o }));
@@ -437,7 +441,7 @@ const isBat = () => batSide(S) === me, other = s => s === 'h' ? 'g' : 'h', clean
 let ac = null; function audio() { if (!ac) try { ac = new (window.AudioContext || webkitAudioContext)(); } catch (e) {} if (ac && ac.state === 'suspended') ac.resume(); }
 function noise(d, f, q, v, type = 'bandpass', at = 0) { if (!ac || !soundOn) return; const n = ac.sampleRate * d | 0, b = ac.createBuffer(1, n, ac.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = (Math.random() * 2 - 1); const s = ac.createBufferSource(), F = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime + at; s.buffer = b; F.type = type; F.frequency.value = f; F.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); s.connect(F).connect(g).connect(ac.destination); s.start(t); }
 function tone(f, d, v, at = 0, w = 'triangle') { if (!ac || !soundOn) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = w; o.frequency.value = f; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); }
-const snd = { hit() { noise(.09, 1900, 1.2, .9); tone(880, .12, .4); tone(1320, .08, .25); }, pop() { noise(.1, 420, 1, .9, 'lowpass'); }, whoosh() { noise(.2, 800, .8, .3); }, cheer() { noise(1.8, 1100, .5, .32); [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, .22, i * .11)); }, out() { tone(330, .2, .25); tone(247, .3, .25, .16); }, tick() { tone(660, .06, .15); } };
+const snd = { hit() { noise(.09, 1900, 1.2, .9); tone(880, .12, .4); tone(1320, .08, .25); }, pop() { noise(.1, 420, 1, .9, 'lowpass'); }, zip() { noise(.42, 2600, 2.2, .5); noise(.3, 1100, 1, .35, 'bandpass', .1); }, bang() { noise(.16, 700, .7, 1.4, 'lowpass'); noise(.05, 2400, 1, .8); tone(95, .18, .7, 0, 'sine'); }, whoosh() { noise(.2, 800, .8, .3); }, cheer() { noise(1.8, 1100, .5, .32); [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, .22, i * .11)); }, out() { tone(330, .2, .25); tone(247, .3, .25, .16); }, tick() { tone(660, .06, .15); } };
 // 화면 글자
 let banT = 0; function banner(a, b = '', hot = 0, d = 1.7) { $('ban').className = 'on' + (hot ? ' hot' : ''); $('banA').textContent = a; $('banB').textContent = b; banT = now() + d; }
 let toastT = 0; function toast(s) { $('toast').textContent = s; $('toast').hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $('toast').hidden = true, 2600); }
@@ -493,7 +497,7 @@ function begin(ev, r) {              // 결과 장면 시작
     const f = play.f = flight(ev.h); snd.hit(); burst(0, ev.h.y, 0, ['#fff', '#ffd23e'], 4);
     play.dur = k === 'foul' ? 1.75 : k === 'hit' && ev.m === 4 ? f.t + 3 : k === 'fly' ? f.t + 1.4 : f.t + (f.thr || 0) + 1; play.dur = Math.min(play.dur, 7);
     if (k !== 'foul') { play.runs = r.mv.map((m, i) => ({ k: runners[i], from: m[0], to: m[1] })).filter(q => q.k); if (k === 'fly') play.runs.push({ k: runners[3], from: 0, to: 1, stop: true }); runners.forEach(q => q.g.visible = false); batter.g.visible = true; }
-  } else { if (k === 'miss' || k === 'look' || k === 'ball') snd.pop(); if (r.mv.length) { play.runs = r.mv.map((m, i) => ({ k: runners[i], from: m[0], to: m[1] })); play.dur = 2.6; } say(); }
+  } else { if (k === 'miss' || k === 'look' || k === 'ball') P && P.type === 'fast' ? snd.bang() : snd.pop(); if (r.mv.length) { play.runs = r.mv.map((m, i) => ({ k: runners[i], from: m[0], to: m[1] })); play.dur = 2.6; } say(); }
   if (k === 'foul') say(); hud();
 }
 function say() { if (play.said) return; play.said = 1; const { ev, r } = play, good = ev.k === 'hit' || r.runs, big = ev.m === 4; banner(r.msg, r.sub, good, big ? 3 : 1.8); if (good || r.msg === '볼넷') snd.cheer(); else if (r.done) snd.out(); if (big) burst(0, 8, -20, ['#ffd23e', '#e8503a', '#2f7fd1', '#fff'], 16); play.shown = r.S; const o = S; S = { ...r.S, half: o.half, inn: o.inn, over: false }; hud(); S = o; }
@@ -501,7 +505,7 @@ function endPlay() { say(); S = play.r.S; save(); const sw = play.r.sub === '공
 function adopt(n) { S = n; save(); if (mode === 'over' && !S.over) show('game'); queued = null; ready(); }
 // 매 프레임
 function onBase(u, from) { const i = Math.min(3, Math.floor(u)), a = BASES[i], b = BASES[i + 1], k = clamp(u - i, 0, 1); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, Math.atan2(b[0] - a[0], b[1] - a[1])]; }
-let lastT = now(); const camP = V(0, 1.75, 4.4), camL = V(0, .95, -10);
+let kick = 0, kmT = 0, lastT = now(); const camP = V(0, 1.75, 4.4), camL = V(0, .95, -10);
 function step() {
   const t = now(), dt = Math.min(.05, t - lastT); lastT = t; if (banT && t > banT) { banT = 0; $('ban').className = ''; }
   const live = mode === 'game', bt = live && isBat(); let wantP = eye, wantL = look, k = 5;
@@ -510,7 +514,9 @@ function step() {
   if (live && ph === 'pitch') {
     const w = (t - P.t0) / P.wind, u = uOf(); if (w < 1) fielders[0].windup(clamp(w, 0, 1)); else fielders[0].follow(t - P.t0 - P.wind);
     if (u >= 0) {
-      ball.visible = true; const q = u <= 1.25 ? pitchPos(P, Math.min(u, 1)) : null; if (q) { if (u > 1) q[2] = (u - 1) * 10; ball.position.set(...q); } else ball.visible = false; ball.rotation.x -= dt * 22;
+      ball.visible = true; const q = u <= 1.25 ? pitchPos(P, Math.min(u, 1)) : null; if (q) { if (u > 1) q[2] = (u - 1) * 10; ball.position.set(...q); } else ball.visible = false; ball.rotation.x -= dt * 22; const fast = P.type === 'fast';
+      if (u < 1) setStreak(P, u); if (!P.zip) { P.zip = 1; if (fast) snd.zip(); }
+      if (u >= 1 && !P.kmh) { P.kmh = pitchKmh(P); $('kmN').textContent = P.kmh; $('kmT').textContent = PITCH[P.type].n; $('km').className = fast ? 'on f' : 'on'; kmT = t + 1.9; if (fast) kick = 1; }
       if (bt ? u >= 1 && !P.done && ((swing && t - swing.t > .1) || (u - 1) * P.dur > .24) : false) decide();
       else if (!bt && bot && !P.done) { const b = P.bot; if (b && !swing && (u - 1) * P.dur > b.dt - .05) { swing = { ...b, t }; snd.whoosh(); } if ((u - 1) * P.dur > (b ? Math.max(.05, b.dt + .05) : .15)) { P.done = true; const ev = judge(P, b, S.easy, bot); begin(ev, apply(S, ev)); } }
       else if (!bt && !bot) { if (pendRes && u >= 1) { const r = pendRes; pendRes = null; begin(r.ev, r.r); } else if ((u - 1) * P.dur > 7) { toast('상대 응답이 없어 다시 던집니다'); ready(); } }
@@ -528,7 +534,8 @@ function step() {
   const u = ph === 'pitch' ? uOf() : -1; hint.visible = live && S.easy && bt && u > .3 && u < 1.05; if (hint.visible) { hint.position.set(P.x, P.y, 0); hint.scale.setScalar(.085 + .34 * (1 - Math.min(u, 1))); }
   if (gauge) { gauge.v = .5 - .5 * Math.cos((t - gauge.t) * (S.easy ? 3.6 : 5)); $('gm').style.left = gauge.v * 100 + '%'; }
   if (mode === 'menu' || mode === 'wait') { wantP = V(Math.sin(t * .18) * 7, 3.4, 1.5); wantL = V(0, 2.6, -24); k = 1.5; }
-  const a = 1 - Math.exp(-k * dt); camP.lerp(wantP, a); camL.lerp(wantL, a); cam.position.copy(camP); cam.lookAt(camL);
+  if (kmT && t > kmT) { kmT = 0; $('km').className = ''; } if (!(ph === 'pitch' && uOf() > 0 && uOf() < 1)) streak.forEach(m => m.visible = false);
+  const a = 1 - Math.exp(-k * dt); camP.lerp(wantP, a); camL.lerp(wantL, a); cam.position.copy(camP); if (kick > .02) { cam.position.x += Math.sin(t * 90) * .045 * kick; cam.position.y += Math.cos(t * 77) * .05 * kick; kick *= Math.exp(-9 * dt); } cam.lookAt(camL);
 }
 function scenePlay(t, dt, camTo) {
   const { ev, r, f } = play, e = Math.max(0, t - play.t0);
