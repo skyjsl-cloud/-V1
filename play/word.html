@@ -16,12 +16,12 @@ button,input{font:inherit;color:inherit}button{border:0;cursor:pointer;min-heigh
 .big{font-size:80px;line-height:1;letter-spacing:.06em}.ct{text-align:center}
 .seg{display:flex;gap:6px}.seg label{flex:1}.seg input{position:absolute;opacity:0}.seg span{display:grid;place-items:center;min-height:44px;border-radius:12px;background:#fff3cf}.seg input:checked+span{background:var(--ink);color:var(--y)}.seg input:focus-visible+span{outline:3px solid #1f6fd6}
 .ps{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.p{background:var(--c);color:#fff;border-radius:11px;padding:5px 11px;display:flex;gap:8px;align-items:center}.p b{font-weight:400;font-size:21px}.p.off{opacity:.4}
-#game{max-width:560px;margin:auto}[data-v=game] #game{display:flex;flex-direction:column;gap:8px;justify-content:center;--w:min(100%,calc(100dvh - 330px))}
+#game{max-width:560px;margin:auto}[data-v=game] #game{display:flex;flex-direction:column;gap:8px;justify-content:center;--w:min(100%,calc(100dvh - 275px))}
 #top{display:flex;align-items:center;gap:6px}#rd{display:flex;gap:4px;margin-right:auto}#rd i{font-style:normal;width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:#fff3cf;font-size:16px}#rd .on{background:var(--ink);color:var(--y)}#rd .dn{opacity:.45}#top button{padding:0 10px;font-size:15px}
 #nt{width:11px;height:11px;border-radius:50%;background:#e2452f}#nt.on{background:#0f8a4b}[data-v=game] #sc{flex-wrap:nowrap;gap:4px}#sc .p{flex:1;flex-direction:column;gap:0;padding:3px 2px;font-size:14px;line-height:1.15}#sc .me{box-shadow:0 0 0 3px var(--ink)}#sc span{max-width:100%;overflow:hidden;white-space:nowrap}
-#bw{width:var(--w);margin:0 auto;padding:5px;position:relative}#bd{display:grid;grid-template-columns:repeat(8,1fr)}
-.c{all:unset;box-sizing:border-box;position:relative;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(20px,calc(min(100vw,560px)/15),36px);color:#fff;cursor:pointer;touch-action:manipulation;border-radius:50%}.c:focus-visible{outline:3px solid #fff}
-.c.x{color:#ffffff66;cursor:default}.c.s{background:var(--y);color:var(--bd)}.c.s::after{content:attr(data-k);position:absolute;right:-1px;top:-1px;width:17px;height:17px;border-radius:50%;background:#e2452f;color:#fff;font-size:13px;display:grid;place-items:center}
+#bw{width:var(--w);margin:0 auto;padding:5px;position:relative}#wrap{position:relative}#wrap svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#bd{position:relative;touch-action:none;cursor:pointer;display:grid;grid-template-columns:repeat(8,1fr)}
+.c{all:unset;box-sizing:border-box;position:relative;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(20px,calc(min(100vw,560px)/15),36px);color:#fff;border-radius:50%;pointer-events:none}
+.c.x{color:#ffffff66;cursor:default}.c[data-h]{box-shadow:inset 0 0 0 3px var(--y);animation:hi .8s infinite alternate}@keyframes hi{to{box-shadow:inset 0 0 0 3px transparent}}
 .c.in{animation:in .3s backwards}@keyframes in{from{transform:scale(0) rotate(-40deg)}}.c.pop{animation:pop .5s}@keyframes pop{0%{background:var(--w);transform:scale(1.25)}100%{background:transparent}}
 #tm{height:26px;border-radius:9px;background:#8a5a18;position:relative;overflow:hidden;width:var(--w);margin:4px auto 0}#tb{position:absolute;inset:0;background:#1f6fd6;transform-origin:left}#tm.hot #tb{background:#e2452f}#tt{position:relative;display:block;text-align:center;color:#fff;line-height:26px}
 #inf{display:flex;justify-content:space-between;gap:10px;font-size:15px;min-height:21px}#fd{display:flex;gap:10px;overflow:hidden;white-space:nowrap;flex:1}#fd span{flex:none;background:#fff3cf;border-radius:7px;padding:0 7px}#fd span+span{opacity:.65}
@@ -36,16 +36,15 @@ button,input{font:inherit;color:inherit}button{border:0;cursor:pointer;min-heigh
 <section class="v" id="menu"><h1 class="bw" id="logo" aria-label="글자 만들기"></h1><div class="f">
 <button id="re" hidden></button><input type="text" id="name" maxlength="6" placeholder="내 이름 (별명)" aria-label="내 이름" autocomplete="off">
 <button class="r" id="mk">방 만들기</button><form id="jf"><input type="text" id="code" inputmode="numeric" maxlength="4" placeholder="방 번호" aria-label="방 번호 4자리" autocomplete="off"><button class="b">들어가기</button></form><small id="jE" role="status"></small>
-<button id="solo">혼자 연습</button><small class="ct">흩어진 글자를 순서대로 골라 단어를 만들어요. 최대 다섯 명까지 함께해요.</small></div></section>
+<button id="solo">혼자 연습</button><small class="ct">가로, 세로, 대각선으로 이어진 글자를 쭉 그어 단어를 만들어요. 최대 다섯 명까지 함께해요.</small></div></section>
 <section class="v" id="wait"><div class="ct">방에 들어가는 중</div><div class="big" id="wC"></div><div class="ct" id="wM" role="status"></div><button id="wQ">나가기</button></section>
 <section class="v" id="lobby"><div class="ct">방 번호</div><div class="big" id="lC"></div><div id="lN"></div><div class="ps" id="lP"></div><small id="lS"></small><div class="f">
 <div id="cfg" class="f"><div class="seg"><label><input type="radio" name="rn" value="3"><span>3라운드</span></label><label><input type="radio" name="rn" value="5" checked><span>5라운드</span></label></div><div class="seg"><label><input type="radio" name="sec" value="60" checked><span>60초</span></label><label><input type="radio" name="sec" value="90"><span>90초</span></label><label><input type="radio" name="sec" value="120"><span>120초</span></label></div></div>
 <button id="iv">친구 초대하기</button><button class="r" id="go">시작!</button><div id="lW" class="ct">방장이 시작하기를 기다려요</div><button id="lQ">나가기</button></div></section>
 <section class="v" id="game"><div id="top"><div id="rd"></div><i id="nt"></i><button id="mt"></button><button id="qt">나가기</button></div><div class="ps" id="sc"></div>
-<div class="bw" id="bw"><div id="bd"></div><div id="ov" hidden><div id="oT"></div><div class="ps" id="oP"></div><div id="oM"></div><small id="oX"></small><div id="oN"></div><button class="r" id="again">한 판 더</button><div id="oW">방장이 다시 시작할 수 있어요</div><button id="oQ">처음으로</button></div></div>
+<div class="bw" id="bw"><div id="wrap"><svg viewBox="0 0 8 8" aria-hidden="true"><line id="ln" stroke-width=".82" stroke-linecap="round" style="display:none"/></svg><div id="bd" role="application" aria-label="글자판. 글자를 이어 그어 단어를 만들어요"></div></div><div id="ov" hidden><div id="oT"></div><div class="ps" id="oP"></div><div id="oM"></div><small id="oX"></small><div id="oN"></div><button class="r" id="again">한 판 더</button><div id="oW">방장이 다시 시작할 수 있어요</div><button id="oQ">처음으로</button></div></div>
 <div id="tm"><div id="tb"></div><span id="tt"></span></div><div id="inf"><div id="fd"></div><span id="can"></span></div>
-<div class="row"><button id="cl">지움</button><div id="word" class="e"></div><button id="ok" class="r">확인</button></div>
-<div class="row"><form id="tf"><input id="ti" placeholder="키보드로 써도 돼요" aria-label="단어 쓰기" autocomplete="off" enterkeyhint="done"></form><button id="vt">새 판</button></div></section>
+<div class="row"><div id="word" class="e"></div><button id="vt">새 판</button></div></section>
 <div id="msg" role="status"></div><div id="ls" hidden>방장과 연결이 끊겼어요. 방장 폰 화면이 켜져 있어야 해요.</div>
 <!-- 단어 목록: open-korean-text (Apache-2.0), hunspell-dict-ko (CC BY-SA 4.0 등), 국립국어원, 사용 빈도: wordfreq (CC BY-SA 4.0). 추려서 가공함 -->
 <script>document.getElementById('logo').innerHTML = [...'구글름자별사만과들노기밤'].map((c, i) => [1, 3, 6, 8, 10].includes(i) ? `<b>${c}</b>` : `<span>${c}</span>`).join('');</script>
@@ -92,16 +91,20 @@ class Line {
 
 // ===== 단어 규칙 =====
 const OK = new Set(WORDS.split(' ')), COM = COMMON.split(' '), PTS = [0, 0, 2, 5, 9, 14, 20], N = 64;
-const cnt = b => { const m = {}; for (const c of b) if (c) m[c] = (m[c] || 0) + 1; return m; };
-const fits = (w, m) => { const u = {}; for (const c of w) if ((u[c] = (u[c] || 0) + 1) > (m[c] || 0)) return false; return true; };
-const left = b => { const m = cnt(b); return COM.filter(w => fits(w, m)); };   // 아직 만들 수 있는 쉬운 단어
+const W8 = 8, COMS = new Set(COM), DIR = [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]];   // 앞 네 방향: 가로 세로 대각선 둘
+const run = (i, [dx, dy], n) => { const x = i % W8, y = i >> 3, X = x + dx * (n - 1), Y = y + dy * (n - 1); return X < 0 || X > 7 || Y < 0 || Y > 7 ? null : Array.from({ length: n }, (_, k) => (y + dy * k) * W8 + x + dx * k); };
+const straight = ix => { const dx = ix[1] % 8 - ix[0] % 8, dy = (ix[1] >> 3) - (ix[0] >> 3); if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1) return false; const r = run(ix[0], [dx, dy], ix.length); return !!r && r.every((v, k) => v === ix[k]); };
+function lines(b) {                  // 지금 판에서 그을 수 있는 쉬운 단어
+  const o = []; for (let i = 0; i < N; i++) if (b[i]) for (let d = 0; d < 4; d++) { let w = b[i]; for (let n = 2; n <= 6; n++) { const r = run(i, DIR[d], n); if (!r || !b[r[n - 1]]) break; w += b[r[n - 1]]; if (COMS.has(w)) o.push({ w, ix: r }); } }
+  return o;
+}
+const left = b => [...new Set(lines(b).map(l => l.w))];
 const pick = a => a[Math.random() * a.length | 0];
-const by = { 2: COM.filter((w, i) => w.length === 2 && i < 3200), 3: COM.filter(w => w.length === 3), 4: COM.filter(w => w.length > 3) };
-function newBoard() {
-  const b = []; for (const [l, k] of [[4, 3], [3, 8]]) for (let i = 0; i < k; i++) b.push(...pick(by[l]));
-  while (b.length < N) b.push(...pick(by[2])); b.length = N;
-  for (let i = N - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [b[i], b[j]] = [b[j], b[i]]; }
-  return b;
+const by = { 2: COM.filter((w, i) => w.length === 2 && i < 2600), 3: COM.filter(w => w.length === 3), 4: COM.filter(w => w.length === 4) };
+function newBoard() {                // 단어를 겹치지 않게 줄로 심고, 빈칸은 아무 글자로
+  const b = Array(N).fill(''), put = (n, tries) => { for (let t = 0; t < tries; t++) { const r = run(Math.random() * N | 0, DIR[Math.random() * 4 | 0], n); if (r && r.every(i => !b[i])) { const w = pick(by[n]); r.forEach((i, k) => b[i] = w[k]); return true; } } return false; };
+  for (let k = 0; k < 3; k++) put(4, 60); for (let k = 0; k < 9; k++) put(3, 80); while (put(2, 120)); 
+  return b.map(c => c || pick(pick(by[2])));
 }
 
 const $ = i => document.getElementById(i), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -129,12 +132,12 @@ function act(p, a) {               // a: {i, k, ix, bn}
   if (!Number.isInteger(a.i) || a.i <= p.act.i) return false; const done = r => { p.act = { i: a.i, ...r }; bump(); return true; };
   if (S.ph !== 'play' || a.bn !== S.bn) return done({ r: 'late' });
   if (a.k === 'v') { if (!S.vote.includes(p.id)) S.vote.push(p.id); if (S.vote.length > live().length / 2) { S.log.push({ n: ++S.ln, t: '투표로 새 글자판!' }); setBoard('새 글자판!'); } S.log = S.log.slice(-6); return done({ r: 'vote' }); }
-  const ix = a.ix; if (!Array.isArray(ix) || ix.length < 2 || ix.length > 6 || new Set(ix).size !== ix.length || !ix.every(i => Number.isInteger(i) && i >= 0 && i < N)) return done({ r: 'bad' });
+  const ix = a.ix; if (!Array.isArray(ix) || ix.length < 2 || ix.length > 6 || !ix.every(i => Number.isInteger(i) && i >= 0 && i < N) || !straight(ix)) return done({ r: 'bad' });
   if (ix.some(i => !S.b[i])) return done({ r: 'gone' });
   const w = ix.map(i => S.b[i]).join(''); if (!OK.has(w)) return done({ r: 'no', w }); if (S.used.includes(w)) return done({ r: 'dup', w });
   const pt = PTS[w.length]; p.s += pt; p.w = (p.w || 0) + 1; S.used.push(w); if (!S.best || w.length > S.best.w.length) S.best = { w, n: p.n }; ix.forEach(i => { S.b[i] = ''; S.own[i] = p.c; });
   S.log.push({ n: ++S.ln, c: p.c, who: p.n, w, pt }); S.can = left(S.b).length;
-  if (!S.can) { S.log.push({ n: ++S.ln, t: '글자를 다 썼어요! 새 글자판!' }); setBoard('다 만들었다! 새 글자판!'); }
+  if (!S.can) { S.log.push({ n: ++S.ln, t: '더 만들 단어가 없어요! 새 글자판!' }); setBoard('다 만들었다! 새 글자판!'); }
   S.log = S.log.slice(-6); return done({ r: 'ok', w, pt });
 }
 function hostTick() {
@@ -159,40 +162,55 @@ function onGuest(m) {
 }
 let hiAt = 0; function guestTick() { const n = Date.now(); if (n - hiAt > 1800) { hiAt = n; tx('h', { t: 'hi', f: id, n: myName }); } if (pend && n - pend.at > 900) { pend.at = n; tx('h', { t: 'a', f: id, a: pend.a }); } if (!joined && n - joinAt > 12000) $('wM').textContent = up() ? '방을 못 찾았어요. 숫자를 확인하고, 방장 폰이 켜져 있는지 봐 주세요.' : '서버에 연결이 안 돼요. 인터넷을 확인해 주세요.'; }
 // ----- 내 행동 -----
-function send(a) { if (pend || !S || S.ph !== 'play') return; a.i = ++actN; a.bn = S.bn; SS.set('act', actN); if (host) { pend = { a, at: 0 }; act(S.pl.find(p => p.id === id), a); } else { pend = { a, at: Date.now() }; tx('h', { t: 'a', f: id, a }); } }
-function submit() { if (sel.length < 2) return say('글자를 두 개 이상 골라요'); const w = sel.map(i => S.b[i]).join(''); if (!OK.has(w)) { miss('‘' + w + '’ 사전에 없어요'); return; } send({ k: 'w', ix: [...sel] }); }
-function typed(w) { w = w.trim(); if (!w) return submit(); const u = new Set(), ix = []; for (const c of w) { const i = S.b.findIndex((x, k) => x === c && !u.has(k)); if (i < 0) return miss('판에 ‘' + c + '’ 글자가 없어요'); u.add(i); ix.push(i); } if (ix.length > 6) return miss('여섯 글자까지 돼요'); sel = ix; paint(); submit(); }
+let queue = [];
+function send(a) { if (!S || S.ph !== 'play') return; if (pend) { if (queue.length < 3) queue.push(a); return; } a.i = ++actN; a.bn = a.bn ?? S.bn; SS.set('act', actN); if (host) { pend = { a, at: 0 }; act(S.pl.find(p => p.id === id), a); } else { pend = { a, at: Date.now() }; tx('h', { t: 'a', f: id, a }); } }
+function submit() { const ix = sel, w = ix.map(i => S.b[i]).join(''); if (!OK.has(w)) return miss('‘' + w + '’ 사전에 없어요'); send({ k: 'w', ix, bn: S.bn }); }
 function miss(s) { say(s); beep(180, .15); $('word').classList.remove('sh'); void $('word').offsetWidth; $('word').classList.add('sh'); sel = []; paint(); }
 function result(r) {
-  if (r.r === 'ok') { sel = []; say('+' + r.pt + '점!', 1); [660, 880, 1100].forEach((f, i) => beep(f, .1, i * .07)); }
+  if (r.r === 'ok') { say(r.w + ' ' + '+' + r.pt + '점!', 1); [660, 880, 1100].forEach((f, i) => beep(f, .1, i * .07)); }
   else if (r.r === 'no') miss('‘' + r.w + '’ 사전에 없어요'); else if (r.r === 'dup') miss('‘' + r.w + '’ 이미 나왔어요'); else if (r.r === 'gone') miss('친구가 먼저 가져갔어요!'); else if (r.r === 'late') miss('판이 바뀌었어요');
 }
 let ac; function beep(f, d, at = 0) { if (!ac || L.get('mute')) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at; o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d); }
 function audio() { try { ac = ac || new (window.AudioContext || webkitAudioContext)(); ac.resume(); } catch (e) {} wake(); }
 let wl; async function wake() { try { if (!wl || wl.released) wl = await navigator.wakeLock.request('screen'); } catch (e) {} }
-let sT; function say(s, g) { const m = $('msg'); m.textContent = s; m.className = g ? 'on g' : 'on'; clearTimeout(sT); sT = setTimeout(() => m.className = '', 1500); }
+let sT; function say(s, g) { const m = $('msg'); if (document.body.dataset.v === 'game') { const r = $('word').getBoundingClientRect(); m.style.left = r.left + r.width / 2 + 'px'; m.style.top = r.top + r.height / 2 + 'px'; } else m.style.left = m.style.top = ''; m.textContent = s; m.className = g ? 'on g' : 'on'; clearTimeout(sT); sT = setTimeout(() => m.className = '', 1500); }
 // ----- 화면 -----
 const show = v => { document.body.dataset.v = v; };
-const cells = Array.from({ length: N }, (_, i) => { const b = el('button', 'c'); b.addEventListener('pointerdown', e => { e.preventDefault(); tap(i); }); b.addEventListener('click', e => { if (!e.detail) tap(i); }); return b; }); $('bd').append(...cells);
-function tap(i) { audio(); if (!S || S.ph !== 'play' || !S.b[i] || pend) return; const k = sel.indexOf(i); if (k >= 0) sel.splice(k, 1); else if (sel.length < 6) sel.push(i); beep(420 + sel.length * 70, .05); paint(); }
+const cells = Array.from({ length: N }, () => el('div', 'c')); $('bd').append(...cells);
+let from = -1, drag = null, word0 = '';
+const at = e => { const r = $('bd').getBoundingClientRect(), s = r.width / 8, x = (e.clientX - r.left) / s, y = (e.clientY - r.top) / s; return { x, y, i: x >= 0 && y >= 0 && x < 8 && y < 8 ? (y | 0) * 8 + (x | 0) : -1 }; };
+function lineTo(i, x, y) {           // 시작 글자에서 손가락 쪽으로 가장 가까운 여덟 방향
+  const dx = x - (i % 8 + .5), dy = y - ((i >> 3) + .5), far = Math.max(Math.abs(dx), Math.abs(dy)); if (far < .5) return [i];
+  const a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)), d = [Math.round(Math.cos(a * Math.PI / 4)), Math.round(Math.sin(a * Math.PI / 4))]; let o = [i];
+  for (let n = 2, m = Math.min(6, Math.round(far) + 1); n <= m; n++) { const r = run(i, d, n); if (!r || !S.b[r[n - 1]]) break; o = r; } return o;
+}
+$('bd').addEventListener('pointerdown', e => {
+  e.preventDefault(); audio(); if (!S || S.ph !== 'play' || drag) return; const p = at(e); if (p.i < 0 || !S.b[p.i]) { from = -1; sel = []; return paint(); }
+  if (from >= 0 && from !== p.i && S.b[from]) { const l = lineTo(from, p.x, p.y); if (l.at(-1) === p.i) { sel = l; from = -1; paint(); submit(); sel = []; return setTimeout(paint, 160); } }
+  drag = { id: e.pointerId, i: p.i, bn: S.bn }; from = -1; sel = [p.i]; try { $('bd').setPointerCapture(e.pointerId); } catch (_) {} beep(440, .04); paint();
+});
+$('bd').addEventListener('pointermove', e => { if (!drag || e.pointerId !== drag.id) return; if (!S || S.ph !== 'play' || S.bn !== drag.bn || !S.b[drag.i]) { drag = null; sel = []; return paint(); } const p = at(e), l = lineTo(drag.i, p.x, p.y); if (l.length !== sel.length || l.at(-1) !== sel.at(-1)) { sel = l; beep(400 + l.length * 70, .04); paint(); } });
+const lift = ok => e => { if (!drag || e.pointerId !== drag.id) return; const i = drag.i; drag = null; if (ok && S && S.ph === 'play' && sel.length > 1) submit(); else if (ok && sel.length === 1) { from = i; return paint(); } sel = []; setTimeout(() => { if (!drag && from < 0) paint(); }, 160); };
+$('bd').addEventListener('pointerup', lift(true)); $('bd').addEventListener('pointercancel', lift(false));
 let drawnBn = -1;
 function paint() {
-  if (!S || !S.b.length) return; const before = sel.length; sel = sel.filter(i => S.b[i]);
-  if (S.bn !== drawnBn) { sel = []; if (drawnBn >= 0 && S.why) say(S.why, 1); drawnBn = S.bn; cells.forEach((c, i) => { c.className = 'c'; c.style.animationDelay = (i % 8 + (i >> 3)) * 18 + 'ms'; void c.offsetWidth; c.classList.add('in'); }); }
-  cells.forEach((c, i) => { const l = S.b[i], k = sel.indexOf(i), t = l || '·'; if (c.firstChild?.data !== t) { c.textContent = t; if (!l && !c.classList.contains('x')) { c.style.setProperty('--w', COL[S.own[i]] || '#fff'); c.classList.add('pop'); } } c.classList.toggle('x', !l); c.classList.toggle('s', k >= 0); c.dataset.k = k >= 0 ? k + 1 : ''; c.disabled = !l; });
-  const w = sel.map(i => S.b[i]).join(''); $('word').textContent = w || '글자를 차례로 눌러요'; $('word').classList.toggle('e', !w); $('ok').textContent = w.length > 1 ? '확인 +' + PTS[w.length] : '확인';
+  if (!S || !S.b.length) return; if (sel.some(i => !S.b[i])) { sel = []; from = -1; }
+  if (S.bn !== drawnBn) { sel = []; from = -1; foundAt = Date.now(); if (drawnBn >= 0 && S.why) say(S.why, 1); drawnBn = S.bn; cells.forEach((c, i) => { c.className = 'c'; c.style.animationDelay = (i % 8 + (i >> 3)) * 18 + 'ms'; void c.offsetWidth; c.classList.add('in'); }); }
+  cells.forEach((c, i) => { const l = S.b[i], k = sel.indexOf(i), t = l || '·'; if (c.dataset.h && !l) delete c.dataset.h; if (c.firstChild?.data !== t) { c.textContent = t; if (!l && !c.classList.contains('x')) { c.style.setProperty('--w', COL[S.own[i]] || '#fff'); c.classList.add('pop'); } } c.classList.toggle('x', !l); c.classList.toggle('s', k >= 0); });
+  const w = sel.map(i => S.b[i]).join(''), A = sel[0], Z = sel.at(-1), g = $('ln'); $('word').textContent = w ? w + (w.length > 1 ? '  +' + PTS[w.length] : '') : '글자를 쭉 이어서 그어요'; $('word').classList.toggle('e', !w);
+  g.style.display = sel.length ? '' : 'none'; if (sel.length) { g.setAttribute('x1', A % 8 + .5); g.setAttribute('y1', (A >> 3) + .5); g.setAttribute('x2', Z % 8 + .5 + .001); g.setAttribute('y2', (Z >> 3) + .5); g.style.stroke = COL[S.pl.find(p => p.id === id)?.c || 0]; }
 }
 function scores(t) { t.replaceChildren(...[...S.pl].sort((a, b) => b.s - a.s).map(p => { const d = el('div', 'p' + (p.on ? '' : ' off') + (p.id === id ? ' me' : '')); d.style.setProperty('--c', COL[p.c]); d.append(el('span', '', p.n), el('b', '', p.s)); return d; })); }
 function draw() {
   if (!S) return; const me = S.pl.find(p => p.id === id); if (!me) return;
-  if (pend && me.act.i >= pend.a.i) { const r = me.act; const same = me.act.i === pend.a.i; pend = null; if (same) result(r); }
+  if (pend && me.act.i >= pend.a.i) { const r = me.act; const same = me.act.i === pend.a.i; pend = null; if (same) result(r); if (queue.length) { const q = queue.shift(); setTimeout(() => send(q)); } }
   if (S.ph === 'lobby') {
     show('lobby'); $('lC').textContent = room || '혼자'; $('lN').textContent = S.pl.length + '명 / 5명'; $('lP').replaceChildren(...S.pl.map(p => { const d = el('div', 'p'); d.style.setProperty('--c', COL[p.c]); d.append(el('span', '', p.n + (p.id === id ? ' (나)' : ''))); return d; }));
     $('go').hidden = !host; $('lW').hidden = host; $('cfg').hidden = !host; return;
   }
   show('game'); scores($('sc')); $('rd').replaceChildren(...Array.from({ length: S.rn }, (_, i) => el('i', i + 1 === S.r ? 'on' : i + 1 < S.r ? 'dn' : '', i + 1)));
   paint(); $('vt').textContent = '새 판' + (S.vote.length ? ` ${S.vote.length}/${Math.floor(live().length / 2) + 1}` : ''); $('vt').disabled = S.vote.includes(id); $('can').textContent = '남은 단어 ' + (S.can > 99 ? '99+' : S.can);
-  const g = S.log.at(-1); if (g && g.n !== shownLog) { shownLog = g.n; $('fd').replaceChildren(...S.log.slice(-3).reverse().map(l => { const d = el('span', '', l.t || `${l.who} ${l.w} +${l.pt}`); if (l.w) d.style.color = COL[l.c]; return d; })); if (g.w && g.who !== me.n) beep(300, .06); } if (!g) $('fd').replaceChildren();
+  const g = S.log.at(-1); if (g && g.n !== shownLog) { shownLog = g.n; foundAt = Date.now(); cells.forEach(c => delete c.dataset.h); $('fd').replaceChildren(...S.log.slice(-3).reverse().map(l => { const d = el('span', '', l.t || `${l.who} ${l.w} +${l.pt}`); if (l.w) d.style.color = COL[l.c]; return d; })); if (g.w && g.who !== me.n) beep(300, .06); } if (!g) $('fd').replaceChildren();
   const ov = S.ph !== 'play'; $('ov').hidden = !ov;
   if (ov) {
     const top = [...S.pl].sort((a, b) => b.s - a.s), tie = top.filter(p => p.s === top[0].s).length > 1; $('oT').textContent = S.ph === 'break' ? S.r + '라운드 끝!' : S.pl.length < 2 ? top[0].s + '점!' : tie ? '공동 1등!' : top[0].n + ' 1등!'; scores($('oP'));
@@ -200,12 +218,13 @@ function draw() {
     $('again').hidden = !(S.ph === 'end' && host); $('oW').hidden = S.ph === 'break' || host; $('oQ').hidden = S.ph !== 'end'; sel = [];
   }
 }
-let lastSec = -1; function clock() {
+let foundAt = Date.now(), lastSec = -1; function clock() {
+  if (S && S.ph === 'play' && S.b.length && Date.now() - foundAt > 12000) { foundAt = Date.now(); const l = lines(S.b).sort((a, b) => b.w.length - a.w.length)[0]; cells.forEach(c => delete c.dataset.h); if (l) { cells[l.ix[0]].dataset.h = 1; } }
   if (S && S.ph === 'play') { const l = Math.max(0, endAt - Date.now()) / 1000; $('tb').style.transform = `scaleX(${Math.min(1, l / S.sec)})`; $('tt').textContent = l.toFixed(1) + '초'; $('tm').classList.toggle('hot', l < 10); const s = Math.ceil(l); if (s !== lastSec && s <= 5 && s > 0) beep(520, .06); lastSec = s; }
   if (S && S.ph === 'break') $('oN').textContent = '다음 라운드까지 ' + Math.ceil(Math.max(0, endAt - Date.now()) / 1000); else $('oN').textContent = '';
   const lost = !host && joined && Date.now() - seen > 7000; $('ls').hidden = !lost; requestAnimationFrame(clock);
 }
-let iv; function stop() { clearInterval(iv); line.forEach(l => l.end()); line = []; S = null; joined = false; pend = null; sel = []; drawnBn = -1; shownLog = 0; sid = ''; lastV = -1; room = ''; host = false; $('fd').replaceChildren(); }
+let iv; function stop() { clearInterval(iv); line.forEach(l => l.end()); line = []; S = null; joined = false; pend = null; sel = []; queue = []; drawnBn = -1; shownLog = 0; sid = ''; lastV = -1; room = ''; host = false; $('fd').replaceChildren(); }
 function net(onmsg) { line = BROKERS.map(u => new Line(u, base() + (host ? 'h' : 'g'), onmsg, () => { $('nt').className = up() ? 'on' : ''; $('lS').textContent = up() ? '' : '서버에 연결하는 중…'; })); }
 const me0 = () => { myName = clean($('name').value) || '친구' + (Math.random() * 90 + 10 | 0); L.set('name', myName); };
 function open(code, old) {
@@ -219,9 +238,7 @@ $('mk').onclick = () => open(String(1000 + Math.random() * 9000 | 0)); $('solo')
 function join(code) { me0(); audio(); stop(); host = false; room = code; joinAt = Date.now(); show('wait'); $('wC').textContent = code; $('wM').textContent = '방을 찾는 중…'; hiAt = 0; net(onGuest); iv = setInterval(guestTick, 300); }
 $('jf').onsubmit = e => { e.preventDefault(); const c = $('code').value.replace(/\D/g, ''); if (c.length !== 4) { $('jE').textContent = '방 번호 숫자 4개를 넣어 주세요.'; return; } $('jE').textContent = ''; $('code').blur(); join(c); };
 $('go').onclick = () => { audio(); cfg(); startGame(); }; $('again').onclick = () => { audio(); startGame(); };
-$('ok').onclick = submit; $('cl').onclick = () => { sel = []; paint(); }; $('vt').onclick = () => send({ k: 'v' });
-$('tf').onsubmit = e => { e.preventDefault(); if (!S || S.ph !== 'play') return; const v = $('ti').value; $('ti').value = ''; typed(v); };
-document.addEventListener('keydown', e => { if (document.body.dataset.v === 'game' && e.target === document.body && e.key.length === 1 && !e.ctrlKey && !e.metaKey) $('ti').focus(); });
+$('vt').onclick = () => send({ k: 'v' });
 const quit = () => { if (host) L.set('host', null); stop(); show('menu'); res(); }; let qT = 0; $('qt').onclick = () => { if (Date.now() - qT < 2500) quit(); else { qT = Date.now(); say('한 번 더 누르면 나가요'); } }; $('oQ').onclick = quit; $('lQ').onclick = quit; $('wQ').onclick = quit;
 $('mt').onclick = () => { L.set('mute', !L.get('mute')); mute(); }; const mute = () => $('mt').textContent = L.get('mute') ? '소리 끔' : '소리 켬'; mute();
 $('iv').onclick = async () => { const url = location.href.split('#')[0] + '#r' + room, text = `글자 만들기 같이 하자! 방 번호 ${room}`; try { if (navigator.share) await navigator.share({ title: '글자 만들기', text, url }); else { await navigator.clipboard.writeText(text + ' ' + url); say('초대 주소를 복사했어요', 1); } } catch (e) { if (e.name !== 'AbortError') say('방 번호 ' + room + '를 알려 주세요'); } };
