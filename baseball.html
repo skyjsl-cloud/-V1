@@ -98,11 +98,11 @@ function pitchPos(p, u) {           // u: 0 손에서 놓음, 1 홈플레이트
     -10.2 * (1 - u)
   ];
 }
-const pitchDur = (p, easy) => PITCH[p.type].dur * (easy ? 1.08 : .84) * (1.14 - .14 * p.acc);
+const pitchDur = (p, easy, solo) => (solo ? .8 : 1) * PITCH[p.type].dur * (easy ? 1.08 : .84) * (1.14 - .14 * p.acc);
 
-function judge(p, sw, easy, rnd = Math.random) {   // sw: null | {dt,x,y}
+function judge(p, sw, easy, solo, rnd = Math.random) {   // sw: null | {dt,x,y}
   if (!sw) return { k: inZone(p.x, p.y) ? 'look' : 'ball' };
-  const W = easy ? .24 : .16, R = easy ? .34 : .25;
+  const W = solo ? (easy ? .15 : .12) : easy ? .24 : .16, R = solo ? (easy ? .27 : .22) : easy ? .34 : .25;
   const at = Math.abs(sw.dt) / W, dx = sw.x - p.x, dy = p.y - sw.y, d = Math.hypot(dx, dy) / R;
   if (at > 1 || d > 1) return { k: 'miss' };
   let sa = sw.dt / W * 46 + (rnd() - .5) * 18;
@@ -120,6 +120,13 @@ function judge(p, sw, easy, rnd = Math.random) {   // sw: null | {dt,x,y}
   return { k: 'hit', m: r.m, h };
 }
 
+const gs = () => Math.sqrt(-2 * Math.log(Math.random() || .5)) * Math.cos(6.283 * Math.random());
+function botSwing(p, easy) {         // 컴퓨터 타자: 구석·변화구에 약하고, 스트라이크도 지켜봄
+  const edge = clamp(Math.hypot(p.x / ZONE.x, (p.y - .785) / .335), 0, 1.6);
+  if (Math.random() > (inZone(p.x, p.y) ? .82 - .2 * edge : .3)) return null;
+  const k = (easy ? 1 : .88) * (.8 + .45 * edge) * { fast: 1.05, slider: 1.12, curve: 1.15, change: 1.1 }[p.type];
+  return { dt: gs() * .08 * k, x: p.x + gs() * .125 * k, y: p.y + gs() * .125 * k };
+}
 function flight(h) {                 // 타구 전체 경로와 수비 결과
   const la = h.la * Math.PI / 180, sa = h.sa * Math.PI / 180, dt = 1 / 60;
   let x = 0, y = h.y, z = 0, vh = h.v * Math.cos(la), vy = h.v * Math.sin(la);
@@ -469,18 +476,16 @@ function throwBall(acc) {
   const p = { n: S.n, id: Math.random().toString(36).slice(2, 9), type, x: +clamp(x, -.75, .75).toFixed(3), y: +clamp(y, .15, 1.6).toFixed(3), acc: +acc.toFixed(2) };
   P = p; if (bot) return startPitch(p); ph = 'sent'; waitT = now(); net.send('pitch', p, true); hud();
 }
-function startPitch(p) { P = p; P.t0 = now(); P.dur = pitchDur(p, S.easy); P.wind = 1.05; swing = null; pendRes = null; P.done = false; ph = 'pitch'; if (bot && !isBat()) P.bot = botSwing(p); hud(); }
+function startPitch(p) { P = p; P.t0 = now(); P.dur = pitchDur(p, S.easy, bot); P.wind = 1.05; swing = null; pendRes = null; P.done = false; ph = 'pitch'; if (bot && !isBat()) P.bot = botSwing(p, S.easy); hud(); }
 function getPitch(p) {
   if (!isBat() || p.n !== S.n || S.over) return; if (play) { queued = p; return; } if (ph !== 'aim') return;
   net.send('go', { id: p.id }); startPitch(p);
 }
-const gs = () => Math.sqrt(-2 * Math.log(Math.random() || .5)) * Math.cos(6.283 * Math.random());
-function botSwing(p) { if (Math.random() > (inZone(p.x, p.y) ? .78 : .3)) return null; const k = S.easy ? 1 : .85, hard = p.type === 'fast' ? 1 : 1.25; return { dt: gs() * .085 * k * hard, x: p.x + gs() * .13 * k * hard, y: p.y + gs() * .13 * k * hard }; }
-function botPitch() { const t = ['fast', 'fast', 'slider', 'curve', 'change'][Math.random() * 5 | 0]; startPitch({ n: S.n, type: t, x: clamp(gs() * .2, -.55, .55), y: clamp(.8 + gs() * .23, .25, 1.4), acc: .75 }); }
+function botPitch() { const t = ['fast', 'fast', 'slider', 'curve', 'change'][Math.random() * 5 | 0]; startPitch({ n: S.n, type: t, x: clamp(gs() * .21, -.5, .5), y: clamp(.79 + gs() * .22, .25, 1.4), acc: .75 }); }
 const uOf = () => (now() - P.t0 - P.wind) / P.dur;
 function doSwing(late) { if (swing || ph !== 'pitch') return; const dt = late != null ? late : (uOf() - 1) * P.dur + .05; swing = { dt, x: cursor.position.x, y: cursor.position.y, t: now() }; snd.whoosh(); if (net) net.send('sw', { id: P.id, x: swing.x, y: swing.y }); hud(); }
 function decide() {                  // 타자 쪽 폰이 판정
-  P.done = true; const ev = judge(P, swing, S.easy), r = apply(S, ev); if (net) net.send('res', { ev, S: r.S, id: P.id }, true); begin(ev, r);
+  P.done = true; const ev = judge(P, swing, S.easy, bot), r = apply(S, ev); if (net) net.send('res', { ev, S: r.S, id: P.id }, true); begin(ev, r);
 }
 function begin(ev, r) {              // 결과 장면 시작
   play = { ev, r, t0: now(), dur: 1.35, from: ball.position.clone() }; ph = 'play'; const k = ev.k;
@@ -507,7 +512,7 @@ function step() {
     if (u >= 0) {
       ball.visible = true; const q = u <= 1.25 ? pitchPos(P, Math.min(u, 1)) : null; if (q) { if (u > 1) q[2] = (u - 1) * 10; ball.position.set(...q); } else ball.visible = false; ball.rotation.x -= dt * 22;
       if (bt ? u >= 1 && !P.done && ((swing && t - swing.t > .1) || (u - 1) * P.dur > .24) : false) decide();
-      else if (!bt && bot && !P.done) { const b = P.bot; if (b && !swing && (u - 1) * P.dur > b.dt - .05) { swing = { ...b, t }; snd.whoosh(); } if ((u - 1) * P.dur > (b ? Math.max(.05, b.dt + .05) : .15)) { P.done = true; const ev = judge(P, b, S.easy); begin(ev, apply(S, ev)); } }
+      else if (!bt && bot && !P.done) { const b = P.bot; if (b && !swing && (u - 1) * P.dur > b.dt - .05) { swing = { ...b, t }; snd.whoosh(); } if ((u - 1) * P.dur > (b ? Math.max(.05, b.dt + .05) : .15)) { P.done = true; const ev = judge(P, b, S.easy, bot); begin(ev, apply(S, ev)); } }
       else if (!bt && !bot) { if (pendRes && u >= 1) { const r = pendRes; pendRes = null; begin(r.ev, r.r); } else if ((u - 1) * P.dur > 7) { toast('상대 응답이 없어 다시 던집니다'); ready(); } }
     }
   }
@@ -517,7 +522,7 @@ function step() {
   if (ball.visible && (ph === 'pitch' || play)) { for (let i = trail.length - 1; i > 0; i--) trail[i].position.lerp(trail[i - 1].position, .55); trail[0].position.copy(ball.position); } else trail.forEach(m => m.position.y = -9);
   puff.forEach(m => { if (m.life > 0) { m.life -= dt * .9; m.v.y -= 7 * dt; m.position.addScaledVector(m.v, dt); m.material.opacity = Math.max(0, m.life); } else m.position.y = -9; });
   // 조준 표시
-  const pre = ph === 'aim' || ph === 'gauge' || ph === 'pitch' || ph === 'sent', R = S.easy ? .34 : .25; zone.visible = live && pre; cursor.visible = live && pre && bt; aim.visible = live && !bt && (ph === 'aim' || ph === 'gauge');
+  const pre = ph === 'aim' || ph === 'gauge' || ph === 'pitch' || ph === 'sent', R = bot ? (S.easy ? .27 : .22) : S.easy ? .34 : .25; zone.visible = live && pre; cursor.visible = live && pre && bt; aim.visible = live && !bt && (ph === 'aim' || ph === 'gauge');
   if (bt) cur.x = clamp(cur.x, -.55, .55), cur.y = clamp(cur.y, .25, 1.35); else cur.x = clamp(cur.x, -.6, .6), cur.y = clamp(cur.y, .2, 1.45);
   cursor.scale.setScalar(R * .62); if (!swing) cursor.position.set(cur.x, cur.y, 0); aim.position.set(cur.x, cur.y, 0);
   const u = ph === 'pitch' ? uOf() : -1; hint.visible = live && S.easy && bt && u > .3 && u < 1.05; if (hint.visible) { hint.position.set(P.x, P.y, 0); hint.scale.setScalar(.085 + .34 * (1 - Math.min(u, 1))); }
