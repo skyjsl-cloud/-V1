@@ -538,7 +538,7 @@ function celebrate(pi,i,lv){if(role==='h'){NS.fx={n:NS.fx.n+1,pi,i,lv};mark()}co
   const ms=lm?2600:1700;const ok=show3D(pi,i,lv,ms);$('#fxCanvas').style.display=ok?'':'none';$('#fxIcon').innerHTML=ok?'':symSvg(i,190);if(!ok)$('#fxIcon').firstChild.style.color=PC[pi];
   $('#fxT1').textContent=s.type==='tour'?`${s.name} 구입!`:lm?`${s.name} 랜드마크 완공!`:lv===0?`${s.name} 땅 구입`:`${s.name} ${LVN[lv]} 완공!`;
   $('#fxT2').textContent=`${SYM[i]?SYM[i][0]:''} · ${G.pl[pi].name}`;
-  fx.classList.toggle('lm',lm);fx.classList.remove('on');void fx.offsetWidth;fx.classList.add('on');
+  fxUntil=Date.now()+ms;fx.classList.toggle('lm',lm);fx.classList.remove('on');void fx.offsetWidth;fx.classList.add('on');
   const g=gid;return new Promise(r=>{let done=false;const end=()=>{if(done)return;done=true;fx.classList.remove('on');fx.onclick=null;if(g===gid)r()};fx.onclick=end;setTimeout(end,ms)})}
 async function buyFlow(pi,i){const p=G.pl[pi],s=G.sq[i];
   if(s.type==='tour'){
@@ -698,7 +698,7 @@ function gotReply(m){const q=NS.pr;if(!q||!netRes||q.id!==m.id||q.kind==='wait'|
   if(q.kind==='ask'){if(!q.btns[v]||q.btns[v].dis)return;v=q.vals[v]}else if(q.kind==='pick'){if(!(q.cands.includes(v)||(v===-1&&q.cancel)))return}
   const r=netRes;netRes=null;r(v)}
 /* 황금열쇠·파산 카드는 모두에게 보여줌 */
-let cardT;function showCard(c,ms=2600){if($('#dlg').classList.contains('on')&&$('#dlg').onclick)return;$('#dlg').innerHTML=`<div class="card ${c.key?'key':''}"><h3>${esc(c.t)}</h3><div class="bd" style="margin:0">${esc(c.b)}</div></div>`;$('#dlg').classList.add('on');clearTimeout(cardT);cardT=setTimeout(()=>{if(!$('#dlg').onclick)$('#dlg').classList.remove('on')},ms)}
+let cardT,cardUntil=0,fxUntil=0;function showCard(c,ms=2600){if($('#dlg').classList.contains('on')&&$('#dlg').onclick)return;cardUntil=Date.now()+ms;$('#dlg').innerHTML=`<div class="card ${c.key?'key':''}"><h3>${esc(c.t)}</h3><div class="bd" style="margin:0">${esc(c.b)}</div></div>`;$('#dlg').classList.add('on');clearTimeout(cardT);cardT=setTimeout(()=>{if(!$('#dlg').onclick)$('#dlg').classList.remove('on')},ms)}
 function ask(title,body,btns,opt={}){
   if(!role)return askUI(title,body,btns,opt);const pi=opt.pi??G.cur;
   if(opt.all){NS.card={n:NS.card.n+1,t:title,b:body.replace(/<[^>]*>/g,''),key:!!opt.key,pi};mark()}
@@ -759,7 +759,7 @@ function applyS(s,fresh){const nw=fresh||phase!=='play'||s.gn!==gGame;gs=s;gGame
 async function rollAnim(a,b){diceEnd=Date.now()+700;for(let k=0;k<9;k++){drawDie($('#d1'),1+Math.floor(Math.random()*6));drawDie($('#d2'),1+Math.floor(Math.random()*6));$('#d1').classList.add('shake');$('#d2').classList.add('shake');sfx.dice();await new Promise(r=>setTimeout(r,60))}drawDie($('#d1'),a);drawDie($('#d2'),b)}
 const safeB=h=>String(h).replace(/<(?!(\/?b|br)>)/g,'&lt;'),answer=(id,v)=>{reply={id,v,at:Date.now()};tx('h',{t:'r',f:myId,id,v})};
 function stepTok(){if(role!=='g'||!G||phase!=='play'||Date.now()<diceEnd)return;let mv=-1;G.pl.forEach((p,i)=>{if(p.pos===tp[i])return;const d=(tp[i]-p.pos+32)%32;p.pos=d<=21?(p.pos+1)%32:d>=29?(p.pos+31)%32:tp[i];mv=i});if(mv>=0){placeTokens(mv);sfx.step()}else askNow()}
-function askNow(){const q=gs&&gs.pr;if(!q||q.kind==='wait'||q.pi!==seatOf(myId)||shownPr===q.id||reply||$('#fx').classList.contains('on'))return;shownPr=q.id;clearTimeout(cardT);const id=q.id;if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
+function askNow(){const q=gs&&gs.pr;if(!q||q.kind==='wait'||q.pi!==seatOf(myId)||shownPr===q.id||reply||$('#fx').classList.contains('on'))return;shownPr=q.id;const id=q.id;if(q.kind==='ask')clearTimeout(cardT);if(navigator.vibrate)try{navigator.vibrate(60)}catch(e){}
   if(q.kind==='roll'){const b=$('#rollBtn');b.disabled=false;b.innerHTML=`<span class="pd" style="background:${PC[G.cur]}"></span>주사위 굴리기`;rollRes=()=>{label('굴러가요…');answer(id,1)}}
   else if(q.kind==='ask'&&Array.isArray(q.btns))askUI(String(q.title),safeB(q.body),q.btns.map((b,k)=>({v:k,t:esc(b.t),s:esc(b.s||''),p:b.p,dis:b.dis})),{key:q.opt&&q.opt.key,chip:q.opt&&/^#[0-9a-f]{6}$/i.test(q.opt.chip)?q.opt.chip:''}).then(v=>answer(id,v));
   else if(q.kind==='pick'&&Array.isArray(q.cands))pickUI(q.cands.filter(i=>Number.isInteger(i)&&i>=0&&i<32),String(q.text),String(q.cancel||'')).then(v=>answer(id,v))}
@@ -813,7 +813,10 @@ $('#rulesBtn').onclick=()=>$('#rules').classList.add('on');$('#closeRules').oncl
 buildBoard();fit();
 G={pl:[],sq:D.map(d=>({type:d[0],name:d[1],g:d[2]??-1,L:d[3]??0,owner:-1,lv:-1})),fest:-1,cur:0,round:1,limit:0,over:true};render();G=null;
 msg('새 게임을 시작해 주세요');
-setInterval(stepTok,125);$('#nmI').value=LS.get('name')||'';showNet('home');
+setInterval(stepTok,125);
+/* 남은 알림 창 정리: 선택할 게 없는 카드·완공 화면이 시간이 지나도 남아 있으면 닫기 */
+$('#dlg').addEventListener('click',()=>{const d=$('#dlg');if(!d.onclick)d.classList.remove('on')});
+setInterval(()=>{const n=Date.now(),d=$('#dlg'),f=$('#fx');if(d.classList.contains('on')&&!d.onclick&&n>cardUntil+500)d.classList.remove('on');if(f.classList.contains('on')&&n>fxUntil+2500){if(f.onclick)f.onclick();else f.classList.remove('on')}},500);$('#nmI').value=LS.get('name')||'';showNet('home');
 {const m=/^#r(\d{4})$/.exec(location.hash);if(m){$('#cdI').value=m[1];$('#homeE').textContent='초대받은 방이에요. 이름을 쓰고 들어가기를 눌러요.'}}
 }
 </script>
